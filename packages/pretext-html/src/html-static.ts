@@ -12,16 +12,16 @@
  */
 
 /** html-static release, passed to the stylesheets as `cli.version`. */
-export const HTML_STATIC_VERSION = "2.57.0";
+export const HTML_STATIC_VERSION = "2.58.0";
 
 /** Runestone Services release built into it, reported as `eBookConfig.runestone_version`. */
-export const RUNESTONE_VERSION = "8.4.3";
+export const RUNESTONE_VERSION = "8.4.5";
 
 /** Scripts that turn Runestone's inert exercise markup into working exercises. */
 export const RUNESTONE_JS: readonly string[] = [
-  "prefix-runtime.90336ab72cbb648f.bundle.js",
+  "prefix-runtime.a0088f9add41fca6.bundle.js",
   "prefix-23.7d27cb317c36911a.bundle.js",
-  "prefix-runestone.1f0ec0deacd7bb16.bundle.js",
+  "prefix-runestone.c97e392d8ab1b208.bundle.js",
 ];
 
 /** Stylesheets those scripts expect. */

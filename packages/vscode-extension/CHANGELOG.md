@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
+### Changed
+
+- Instant Preview and schemas now match pretext-cli v2.58.0 (PreTeXt core c2790c4).
+
 ## [1.6.0] - 2026-11-26
 
 ### Changed
