@@ -46,6 +46,40 @@ describe("SourceCache", () => {
     expect(cache.misses).toBe(5); // a was evicted when b came back
   });
 
+  // A book-sized file is parsed again on every keystroke that changes it, so
+  // the parse has to stay linear in the file. It was not, once: vfile-location
+  // before 5.0.4 found each node's line by counting from line 1, which made an
+  // 850KB, 22,000-line document cost 1.5s to parse instead of 40ms. Nothing
+  // here can pin a transitive dependency for a consumer, but this fails when
+  // this repository's own lockfile slips back.
+  //
+  // Measured against the same document written on one line, where finding a
+  // line was never slow, so the machine's speed cancels out: the two cost
+  // about the same when lines are found quickly, and the many-line one cost
+  // 12 to 38 times as much when they were not.
+  it("does not parse a file more slowly for its having many lines", () => {
+    const document = (separator: string) =>
+      `<book>${separator}${Array.from(
+        { length: 12000 },
+        (_, i) => `<p xml:id="p-${i}">Paragraph <m>x_{${i}}</m>.</p>`,
+      ).join(separator)}${separator}</book>`;
+    const fastest = (content: string) => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run++) {
+        // A fresh cache and distinct content each run: every parse is a miss.
+        const cache = new SourceCache();
+        const start = performance.now();
+        cache.parse("/book.ptx", `${content}<!-- ${run} -->`);
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    const oneLine = document(" ");
+    const manyLines = document("\n");
+    fastest(oneLine); // warm the parser up before either is timed
+    expect(fastest(manyLines) / fastest(oneLine)).toBeLessThan(4);
+  }, 60_000);
+
   it("caches nothing for malformed content", () => {
     const cache = new SourceCache();
     expect(() => cache.parse("/a.ptx", "<a>")).toThrow();
