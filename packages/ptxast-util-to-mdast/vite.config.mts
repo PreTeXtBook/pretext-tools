@@ -29,6 +29,7 @@ export default defineConfig(() => ({
     rollupOptions: {
       external: [
         "@pretextbook/ptxast",
+        "mdast-util-definition-list",
         "mdast-util-directive",
         "mdast-util-gfm-table",
         "mdast-util-math",

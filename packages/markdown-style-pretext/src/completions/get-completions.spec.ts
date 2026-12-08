@@ -30,6 +30,13 @@ describe("container directive completions", () => {
     );
   });
 
+  it("gives :::dl a width and a definition list to fill in", () => {
+    const item = byLabel(complete(":::d|"), "dl");
+    expect(item?.textEdit?.newText).toBe(
+      "dl{width=${1|narrow,medium,wide|}}\n${2:Term}\n: ${3:Description}\n\n${4:Term}\n: $0\n:::",
+    );
+  });
+
   it("seeds a nested :::task for task-bearing directives", () => {
     const item = byLabel(complete(":::exerc|"), "exercise");
     expect(item?.textEdit?.newText).toContain(":::task");

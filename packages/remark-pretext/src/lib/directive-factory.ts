@@ -59,7 +59,7 @@ function nestListsInParagraphs(elements: Element[]): Element[] {
   const result: Element[] = [];
 
   for (const elem of elements) {
-    if (elem.name === "ul" || elem.name === "ol") {
+    if (elem.name === "ul" || elem.name === "ol" || elem.name === "dl") {
       if (result.length > 0 && result[result.length - 1]?.name === "p") {
         // Strategy 1: Append list to preceding paragraph
         (result[result.length - 1].children as XastChild[]).push(elem);

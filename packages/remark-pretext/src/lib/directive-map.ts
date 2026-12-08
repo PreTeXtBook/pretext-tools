@@ -18,7 +18,8 @@ export type DirectiveCategory =
   | "project-like"
   | "exercise-like"
   | "solution-like"
-  | "figure-like";
+  | "figure-like"
+  | "list-like";
 
 /**
  * Semantic specification for how a directive type should be converted.
@@ -216,6 +217,10 @@ export const DIRECTIVE_SPEC_TABLE: Readonly<Record<string, DirectiveSpec>> = {
   // figure-like (a titled wrapper around one piece of content, which for
   // `table` is a pipe table → <tabular>: `:::table[Caption]{#id}`)
   table: { type: "table", category: "figure-like", requiresStatement: false },
+
+  // list-like (attributes for the list inside, which Markdown has no place
+  // for: `:::dl{width=narrow}` around a definition list)
+  dl: { type: "dl", category: "list-like", requiresStatement: false },
 };
 
 /**

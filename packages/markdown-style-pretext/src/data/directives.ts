@@ -25,6 +25,7 @@ type ContainerSeed = {
   documentation?: string;
   snippet?: string;
   titled?: boolean;
+  attributes?: string;
 };
 
 const CONTAINER_SEEDS: Record<string, ContainerSeed> = {
@@ -95,6 +96,18 @@ const CONTAINER_SEEDS: Record<string, ContainerSeed> = {
       "A numbered, titled `<table>` around a pipe table (`<tabular>`). " +
       "A pipe table on its own, outside `:::table`, is a bare `<tabular>`.",
   },
+
+  // list-like (attributes for the list inside)
+  dl: {
+    category: "list-like",
+    requiresStatement: false,
+    attributes: "width=${1|narrow,medium,wide|}",
+    snippet: "${2:Term}\n: ${3:Description}\n\n${4:Term}\n: $0",
+    documentation:
+      "A description list (`<dl>`) with attributes, such as the `width` of " +
+      "its column of terms. A definition list on its own (a term, then lines " +
+      "starting `: `) is a `<dl>` already; this only adds the attributes.",
+  },
 };
 
 /**
@@ -140,6 +153,7 @@ function seedToSpec(name: string, seed: ContainerSeed): DirectiveSpec {
     documentation: seed.documentation,
     snippet: seed.snippet,
     titled: seed.titled,
+    attributes: seed.attributes,
   };
 }
 

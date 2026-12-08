@@ -3,7 +3,8 @@
  *
  * Division nodes (section/subsection/etc.) are flattened back to headings.
  * PreTeXt block environments (theorem/proof/definition/etc.) become
- * container directives (`:::theorem[Title]{#id}` syntax).
+ * container directives (`:::theorem[Title]{#id}` syntax), and a `<dl>` becomes
+ * a definition list (`Term` / `: text`).
  *
  * The resulting mdast can be serialized to markdown using `ptxastToMarkdown`,
  * which passes the directive and math extensions to `mdast-util-to-markdown`.
@@ -35,6 +36,11 @@ import type {
 import { toXml } from "xast-util-to-xml";
 import type { ContainerDirective } from "mdast-util-directive";
 import type { Math as MdastMath, InlineMath } from "mdast-util-math";
+import type {
+  DefListNode,
+  DefListTermNode,
+  DefListDescriptionNode,
+} from "mdast-util-definition-list";
 import type { Root, Element, ElementContent } from "@pretextbook/ptxast";
 import {
   getPtxTextContent,
@@ -234,8 +240,7 @@ function flattenChildren(
         ...flattenDivision(el, Math.min(depth, 6) as 1 | 2 | 3 | 4 | 5 | 6),
       );
     } else {
-      const converted = convertBlock(el);
-      if (converted !== null) result.push(converted);
+      result.push(...convertBlocks(el));
     }
   }
   return result;
@@ -277,6 +282,52 @@ function flattenDivision(
 // Block converters
 // ---------------------------------------------------------------------------
 
+const LIST_ELEMENTS = new Set(["ol", "ul", "dl"]);
+
+function isListElement(node: ElementContent): node is Element {
+  return node.type === "element" && LIST_ELEMENTS.has((node as Element).name);
+}
+
+/**
+ * Convert a block to the Markdown blocks it takes. That's one, except for a
+ * `<p>` holding lists: PreTeXt keeps a list inside a paragraph, and Markdown
+ * can't, so the paragraph is split around each one.
+ */
+function convertBlocks(el: Element): Array<BlockContent | DefinitionContent> {
+  if (el.name !== "p" || !el.children.some(isListElement)) {
+    const converted = convertBlock(el);
+    return converted ? [converted] : [];
+  }
+
+  const result: Array<BlockContent | DefinitionContent> = [];
+  let run: ElementContent[] = [];
+  const flush = () => {
+    const blank = run.every((c) => c.type === "text" && /^\s*$/.test(c.value));
+    if (!blank) result.push(convertP({ ...el, children: run }));
+    run = [];
+  };
+  for (const child of el.children) {
+    if (!isListElement(child)) {
+      run.push(child);
+      continue;
+    }
+    flush();
+    const list = convertBlock(child);
+    if (list) result.push(list);
+  }
+  flush();
+  return result;
+}
+
+/** Convert each element among `nodes`, in order. */
+function convertBlockChildren(
+  nodes: ElementContent[],
+): Array<BlockContent | DefinitionContent> {
+  return nodes.flatMap((c) =>
+    c.type === "element" ? convertBlocks(c as Element) : [],
+  );
+}
+
 function convertBlock(el: Element): BlockContent | DefinitionContent | null {
   switch (el.name) {
     case "p":
@@ -287,6 +338,8 @@ function convertBlock(el: Element): BlockContent | DefinitionContent | null {
       return convertList(el, true);
     case "ul":
       return convertList(el, false);
+    case "dl":
+      return convertDescriptionList(el);
     case "program":
       return convertProgram(el);
     case "tabular":
@@ -318,10 +371,7 @@ function convertP(el: Element): Paragraph {
 function convertBlockquote(el: Element): MdastBlockquote {
   return {
     type: "blockquote",
-    children: el.children
-      .filter((c) => c.type === "element")
-      .map((c) => convertBlock(c as Element))
-      .filter(notNull) as BlockContent[],
+    children: convertBlockChildren(el.children) as BlockContent[],
   };
 }
 
@@ -342,11 +392,68 @@ function convertListItem(el: Element): ListItem {
   return {
     type: "listItem",
     spread: false,
-    children: el.children
-      .filter((c) => c.type === "element")
-      .map((c) => convertBlock(c as Element))
-      .filter(notNull) as BlockContent[],
+    children: convertBlockChildren(el.children) as BlockContent[],
   };
+}
+
+/**
+ * A `<dl>` becomes a definition list: each `<li>`'s `<title>` is a term, and
+ * the rest of it is that term's description.
+ *
+ * ```markdown
+ * Term {#id}
+ * :   What it means.
+ * ```
+ *
+ * Attributes on the `<dl>` itself (`width`, `xml:id`) have nowhere to go in the
+ * list, so they go on a `:::dl{width=narrow}` directive around it.
+ */
+function convertDescriptionList(el: Element): BlockContent {
+  const children: DefListNode["children"] = [];
+  for (const item of el.children) {
+    if (item.type !== "element" || item.name !== "li") continue;
+    const title = item.children.find(
+      (c) => c.type === "element" && (c as Element).name === "title",
+    ) as Element | undefined;
+    const { "xml:id": id, ...attributes } = item.attributes ?? {};
+    const term: DefListTermNode = {
+      type: "defListTerm",
+      children: title
+        ? title.children.map(convertInlineNode).filter(notNull)
+        : [],
+      ...(id ? { data: { id, attributes } } : {}),
+    };
+    const body = convertBlockChildren(item.children.filter((c) => c !== title));
+    const description: DefListDescriptionNode = {
+      type: "defListDescription",
+      spread: body.length > 1,
+      children: body,
+    };
+    children.push(term, description);
+  }
+  const list = { type: "defList", children } as unknown as BlockContent;
+
+  const directiveAttrs = toDirectiveAttributes(el.attributes ?? {});
+  if (!directiveAttrs) return list;
+  return {
+    type: "containerDirective",
+    name: "dl",
+    attributes: directiveAttrs,
+    children: [list],
+  } as unknown as ContainerDirective;
+}
+
+/** An element's attributes as a directive writes them: `xml:id` is `#id`. */
+function toDirectiveAttributes(
+  attrs: Record<string, string | null | undefined>,
+): Record<string, string> | undefined {
+  const result: Record<string, string> = {};
+  if (attrs["xml:id"]) result["id"] = attrs["xml:id"];
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "xml:id" || v == null) continue;
+    result[k] = v;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
 }
 
 // ── Code / program ───────────────────────────────────────────────────────────
@@ -531,15 +638,8 @@ function convertDirective(
   el: Element,
   meta: DirectiveMeta,
 ): ContainerDirective {
-  const attrs = el.attributes ?? {};
   const children = el.children;
-
-  const directiveAttrs: Record<string, string> = {};
-  if (attrs["xml:id"]) directiveAttrs["id"] = attrs["xml:id"];
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "xml:id" || v == null) continue;
-    directiveAttrs[k] = v as string;
-  }
+  const directiveAttrs = toDirectiveAttributes(el.attributes ?? {});
 
   const titleNode = children.find(
     (c: ElementContent) =>
@@ -563,14 +663,9 @@ function convertDirective(
       const childEl = child as Element;
       if (childEl.name === "title") continue;
       if (childEl.name === "statement") {
-        for (const sc of childEl.children) {
-          if (sc.type !== "element") continue;
-          const c = convertBlock(sc as Element);
-          if (c) directiveChildren.push(c);
-        }
+        directiveChildren.push(...convertBlockChildren(childEl.children));
       } else {
-        const c = convertBlock(childEl);
-        if (c) directiveChildren.push(c);
+        directiveChildren.push(...convertBlocks(childEl));
       }
     }
   } else {
@@ -578,16 +673,14 @@ function convertDirective(
       if (child.type !== "element") continue;
       const childEl = child as Element;
       if (childEl.name === "title") continue;
-      const c = convertBlock(childEl);
-      if (c) directiveChildren.push(c);
+      directiveChildren.push(...convertBlocks(childEl));
     }
   }
 
   return {
     type: "containerDirective",
     name: meta.name,
-    attributes:
-      Object.keys(directiveAttrs).length > 0 ? directiveAttrs : undefined,
+    attributes: directiveAttrs,
     children: directiveChildren,
   } as unknown as ContainerDirective;
 }
