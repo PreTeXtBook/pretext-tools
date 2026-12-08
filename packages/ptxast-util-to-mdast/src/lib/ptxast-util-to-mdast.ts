@@ -8,6 +8,7 @@ import { defaultHandlers, toMarkdown } from "mdast-util-to-markdown";
 import type { Handle } from "mdast-util-to-markdown";
 import { directiveToMarkdown } from "mdast-util-directive";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
+import { defListToMarkdown } from "mdast-util-definition-list";
 import { mathToMarkdown } from "mdast-util-math";
 import type { Heading, Root as MdastRoot } from "mdast";
 import type { ElementContent, Root } from "@pretextbook/ptxast";
@@ -20,6 +21,21 @@ interface HeadingAttributes {
   attributes?: Record<string, string>;
 }
 
+function attributesText(data: HeadingAttributes): string {
+  const rest = Object.entries(data.attributes ?? {}).map(
+    ([name, value]) => ` ${name}="${value}"`,
+  );
+  return ` {#${data.id}${rest.join("")}}`;
+}
+
+/** The definition-list term handler, plus the item's attributes: `Term {#id}`. */
+const defaultTerm = defListToMarkdown.handlers?.defListTerm as Handle;
+const termWithAttributes: Handle = (node, parent, state, info) => {
+  const term = defaultTerm(node, parent, state, info);
+  const data = node.data as HeadingAttributes | undefined;
+  return data?.id ? term + attributesText(data) : term;
+};
+
 /**
  * The default heading handler, plus the heading's attributes:
  * `## Title {#id label="x"}`. The outermost division is left out, since its
@@ -30,10 +46,7 @@ function headingWithAttributes(outermost: Heading | undefined): Handle {
     const heading = defaultHandlers.heading(node, parent, state, info);
     const data = (node as Heading).data as HeadingAttributes | undefined;
     if (!data?.id || node === outermost) return heading;
-    const rest = Object.entries(data.attributes ?? {}).map(
-      ([name, value]) => ` ${name}="${value}"`,
-    );
-    return `${heading} {#${data.id}${rest.join("")}}`;
+    return heading + attributesText(data);
   };
 }
 
@@ -51,8 +64,16 @@ export function ptxastToMarkdown(root: Root): string {
   const mdast: MdastRoot = ptxastToMdast(root);
   const outermost = mdast.children.find((node) => node.type === "heading");
   const body = toMarkdown(mdast, {
-    extensions: [directiveToMarkdown(), mathToMarkdown(), gfmTableToMarkdown()],
-    handlers: { heading: headingWithAttributes(outermost as Heading) },
+    extensions: [
+      directiveToMarkdown(),
+      mathToMarkdown(),
+      gfmTableToMarkdown(),
+      defListToMarkdown,
+    ],
+    handlers: {
+      heading: headingWithAttributes(outermost as Heading),
+      defListTerm: termWithAttributes,
+    },
   });
 
   const topLevel = findTopLevelDivisionInfo(root.children as ElementContent[]);

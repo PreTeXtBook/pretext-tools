@@ -33,6 +33,8 @@ export default defineConfig(() => ({
         "remark-parse",
         "unified",
         "unist-util-visit",
+        "mdast-util-definition-list",
+        "micromark-extension-definition-list",
         "mdast-util-directive",
         "mdast-util-gfm-table",
         "micromark-extension-gfm-table",

@@ -7,6 +7,7 @@ import type { RemarkPretextOptions } from "./remark-pretext.js";
 import remarkMath from "./math-parser.js";
 import { mdastToPtxastWithDiagnostics } from "./mdast-to-ptxast.js";
 import { normalizeDirectiveColons } from "./directive-normalizer.js";
+import { parseMarkdown } from "./parse-markdown.js";
 import type { Element, Root, Text as XastText } from "xast";
 import { toXml } from "xast-util-to-xml";
 import { fromXml } from "xast-util-from-xml";
@@ -1938,6 +1939,126 @@ describe("pipe tables", () => {
       "<chapter><title>Data</title><p>Intro.</p><tabular>" +
         '<row header="yes"><cell>A</cell></row><row><cell>1</cell></row>' +
         "</tabular></chapter>",
+    );
+  });
+});
+
+describe("definition lists", () => {
+  /** The body of a chapter, where a list has to be in a `<p>`. */
+  const xml = (md: string) =>
+    markdownToPretext(`# T\n\n${md}`).replace(
+      /^<chapter><title>T<\/title>|<\/chapter>$/g,
+      "",
+    );
+
+  it("converts terms and their descriptions to a <dl>", () => {
+    expect(
+      xml("Office hours\n: Tuesdays 2-3.\n\nTextbook\n: *DMOI*, free.\n"),
+    ).toBe(
+      "<p><dl>" +
+        "<li><title>Office hours</title><p>Tuesdays 2-3.</p></li>" +
+        "<li><title>Textbook</title><p><em>DMOI</em>, free.</p></li>" +
+        "</dl></p>",
+    );
+  });
+
+  it("reads inline markup and math in a term", () => {
+    expect(xml("The *set* $A$\n: Everything.\n")).toBe(
+      "<p><dl><li><title>The <em>set</em> <m>A</m></title>" +
+        "<p>Everything.</p></li></dl></p>",
+    );
+  });
+
+  it("allows a blank line before the description", () => {
+    expect(xml("Term\n\n: Text.\n")).toBe(
+      "<p><dl><li><title>Term</title><p>Text.</p></li></dl></p>",
+    );
+  });
+
+  it("keeps indented blocks in the same item", () => {
+    expect(xml("Term\n: First.\n\n    Second.\n\n    - a\n    - b\n")).toBe(
+      "<p><dl><li><title>Term</title><p>First.</p>" +
+        "<p>Second.<ul><li><p>a</p></li><li><p>b</p></li></ul></p>" +
+        "</li></dl></p>",
+    );
+  });
+
+  it("runs several descriptions of one term together", () => {
+    expect(xml("Term\n: One.\n: Two.\n")).toBe(
+      "<p><dl><li><title>Term</title><p>One.</p><p>Two.</p></li></dl></p>",
+    );
+  });
+
+  it("joins terms that share a description, with a warning", () => {
+    const md = "Homework\nQuizzes\n: Weekly.\n";
+    expect(xml(md)).toBe(
+      "<p><dl><li><title>Homework, Quizzes</title><p>Weekly.</p></li></dl></p>",
+    );
+    const { tree, source } = parseMarkdown(md);
+    const { messages } = mdastToPtxastWithDiagnostics(tree, source);
+    expect(messages.map((message) => message.category)).toEqual([
+      "definition-list-terms-joined",
+    ]);
+  });
+
+  it("takes an id for the item from the term", () => {
+    expect(xml('Grading {#grading component="web"}\n: By points.\n')).toBe(
+      '<p><dl><li component="web" xml:id="grading"><title>Grading</title>' +
+        "<p>By points.</p></li></dl></p>",
+    );
+  });
+
+  it("puts the list in the paragraph before it", () => {
+    expect(xml("Details:\n\nTerm\n: Text.\n")).toBe(
+      "<p>Details:<dl><li><title>Term</title><p>Text.</p></li></dl></p>",
+    );
+  });
+
+  it("takes attributes from a dl directive around the list", () => {
+    expect(
+      xml(":::dl{#info width=narrow}\nA\n: One.\n\nB\n: Two.\n:::\n"),
+    ).toBe(
+      '<p><dl xml:id="info" width="narrow">' +
+        "<li><title>A</title><p>One.</p></li>" +
+        "<li><title>B</title><p>Two.</p></li>" +
+        "</dl></p>",
+    );
+  });
+
+  it("supports the indented Dl: form", () => {
+    expect(xml("Dl{width=wide}:\n    A\n    : One.\n")).toBe(
+      '<p><dl width="wide"><li><title>A</title><p>One.</p></li></dl></p>',
+    );
+  });
+
+  it("warns about anything else in a dl directive", () => {
+    const { tree, source } = parseMarkdown(
+      ":::dl\nA\n: One.\n\n# Not here\n:::\n",
+    );
+    const { messages } = mdastToPtxastWithDiagnostics(tree, source);
+    expect(messages.map((message) => message.category)).toEqual([
+      "dropped-content-in-dl",
+    ]);
+  });
+
+  it("works inside another directive", () => {
+    expect(xml("::::remark\n:::dl{width=narrow}\nA\n: One.\n:::\n::::\n")).toBe(
+      '<remark><p><dl width="narrow"><li><title>A</title><p>One.</p></li></dl></p></remark>',
+    );
+  });
+
+  it("leaves a colon that doesn't start a description alone", () => {
+    expect(xml("Note: this is prose.\n\nA ratio of 2\n:1 is fine.\n")).toBe(
+      "<p>Note: this is prose.</p><p>A ratio of 2\n:1 is fine.</p>",
+    );
+  });
+
+  it("converts raw PreTeXt in a description", () => {
+    expect(
+      xml('Term\n: See <xref ref="x"/> and\n\n    <image source="a.png"/>\n'),
+    ).toBe(
+      '<p><dl><li><title>Term</title><p>See <xref ref="x"/> and</p>' +
+        '<image source="a.png"/></li></dl></p>',
     );
   });
 });

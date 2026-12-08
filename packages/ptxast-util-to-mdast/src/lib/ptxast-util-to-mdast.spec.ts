@@ -35,7 +35,7 @@ import {
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
-import { remarkPretext } from "@pretextbook/remark-pretext";
+import { markdownToPretext, remarkPretext } from "@pretextbook/remark-pretext";
 import type { Element } from "xast";
 
 //  Helpers ─
@@ -840,5 +840,70 @@ describe("table round-trip (markdown -> xast -> markdown)", () => {
     ["a titled table", ":::table[Results]{#tbl-res}\n| A |\n| - |\n| 1 |\n:::"],
   ])("%s", (_, markdown) => {
     expect(md(parseMarkdownToXast(markdown))).toBe(markdown);
+  });
+});
+
+describe("description lists", () => {
+  const toMarkdown = (xml: string) =>
+    ptxastToMarkdown(fromXml(xml) as unknown as Root);
+
+  it("writes a dl as a definition list", () => {
+    expect(
+      toMarkdown(
+        "<p><dl><li><title>Office hours</title><p>Tuesdays.</p></li>" +
+          "<li><title>Textbook</title><p><em>DMOI</em>.</p></li></dl></p>",
+      ),
+    ).toBe("Office hours\n:   Tuesdays.\n\nTextbook\n:   *DMOI*.\n");
+  });
+
+  it("puts the dl's attributes on a directive around it", () => {
+    expect(
+      toMarkdown(
+        '<p><dl width="narrow"><li><title>A</title><p>One.</p></li></dl></p>',
+      ),
+    ).toBe(':::dl{width="narrow"}\nA\n:   One.\n:::\n');
+  });
+
+  it("puts an item's id on its term", () => {
+    expect(
+      toMarkdown(
+        '<p><dl><li xml:id="a"><title>A</title><p>One.</p></li></dl></p>',
+      ),
+    ).toBe("A {#a}\n:   One.\n");
+  });
+
+  it("keeps the text of a paragraph around its list", () => {
+    expect(toMarkdown("<p>Before:<ul><li><p>a</p></li></ul>After.</p>")).toBe(
+      "Before:\n\n* a\n\nAfter.\n",
+    );
+  });
+
+  it.each([
+    [
+      "a plain list",
+      "<p><dl><li><title>A</title><p>One.</p></li>" +
+        "<li><title>B</title><p>Two.</p></li></dl></p>",
+    ],
+    [
+      "a width",
+      '<p><dl width="wide"><li><title>A</title><p>One.</p></li></dl></p>',
+    ],
+    [
+      "an item id",
+      '<p><dl><li xml:id="a"><title>A <m>x</m></title><p>One.</p></li></dl></p>',
+    ],
+    [
+      "several blocks in an item",
+      "<p><dl><li><title>A</title><p>One.</p>" +
+        "<p>Two.<ol><li><p>x</p></li></ol></p></li>" +
+        "<li><title>B</title><p>Three.</p></li></dl></p>",
+    ],
+    [
+      "a list after text",
+      "<p>Intro:<dl><li><title>A</title><p>One.</p></li></dl></p>",
+    ],
+  ])("round-trips %s", (_, xml) => {
+    const chapter = `<chapter><title>T</title>${xml}</chapter>`;
+    expect(markdownToPretext(toMarkdown(chapter))).toBe(chapter);
   });
 });

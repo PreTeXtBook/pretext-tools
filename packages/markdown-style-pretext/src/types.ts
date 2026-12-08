@@ -35,7 +35,8 @@ export type DirectiveCategory =
   | "project-like"
   | "exercise-like"
   | "solution-like"
-  | "figure-like";
+  | "figure-like"
+  | "list-like";
 
 /**
  * Curated specification for a container directive. The direct analogue of the
@@ -78,5 +79,11 @@ export interface DirectiveSpec {
    * name line carries a `[Title]` placeholder.
    */
   titled?: boolean;
+  /**
+   * Attributes the directive is written for (e.g. `width` on `dl`), as snippet
+   * text for the braces on the name line. Number its tab stops from `$1`,
+   * and the `snippet` body's after them.
+   */
+  attributes?: string;
   documentation?: string;
 }

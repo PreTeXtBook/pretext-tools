@@ -248,6 +248,52 @@ a numbered, titled `<table>`:
 Of GFM's other extensions, none are on: `~~text~~`, bare-URL autolinks and
 footnotes stay plain text.
 
+### Description lists
+
+A definition list, written as Pandoc, Quarto and MyST write it, becomes a
+`<dl>`: a term on a line of its own, then its description on lines starting
+with `: `.
+
+```markdown
+Office hours
+: Tuesdays 2–3, or by appointment.
+
+Textbook {#textbook}
+: _Discrete Mathematics: An Open Introduction_.
+
+    A second paragraph, indented, stays in the same item.
+```
+
+```xml
+<dl>
+  <li><title>Office hours</title><p>Tuesdays 2–3, or by appointment.</p></li>
+  <li xml:id="textbook"><title>Textbook</title><p>...</p><p>...</p></li>
+</dl>
+```
+
+- The term is the item's `<title>`, and takes the same inline elements as any
+  other title. A trailing `{#id}` gives the `<li>` its `xml:id`, as on a heading.
+- A blank line between the term and its `: ` is allowed. Indent further blocks
+  (paragraphs, lists) to keep them in the item.
+- PreTeXt has one title and one body per item. Several `: ` lines under one
+  term are run together as blocks of that item; several terms sharing one
+  description are joined into one title, with a warning.
+- For attributes on the list itself, wrap it in a `dl` directive. `width`
+  (`narrow`, `medium` or `wide`) sets the width of the column of terms:
+
+  ```markdown
+  :::dl{width=narrow}
+  Homework
+  : 30%
+
+  Final
+  : 30%
+  :::
+  ```
+
+- A definition list isn't read inside a bulleted or numbered list item, or a
+  blockquote.
+
 ### Raw PreTeXt
 
 PreTeXt can be written directly in the Markdown, for anything without Markdown
@@ -276,3 +322,4 @@ aren't PreTeXt (`<br>`, `<div>`) come out as a `<TODO>` holding the source.
 | proof-like      | `proof`, `case`                                                                                                                |
 | solution-like   | `solution`, `hint`, `answer`                                                                                                   |
 | figure-like     | `table` (around a pipe table; see [Tables](#tables))                                                                           |
+| list-like       | `dl` (around a definition list; see [Description lists](#description-lists))                                                   |

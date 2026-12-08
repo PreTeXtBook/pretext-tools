@@ -51,6 +51,7 @@ export const VERBATIM_ELEMENTS = new Set([
 const BLOCK_PARENTS = new Set([
   "blockquote",
   "containerDirective",
+  "defListDescription",
   "listItem",
   "root",
 ]);

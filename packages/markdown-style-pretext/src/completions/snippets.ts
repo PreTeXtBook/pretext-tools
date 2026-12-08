@@ -19,9 +19,14 @@ export function containerInsertText(spec: DirectiveSpec): string {
   return `${head}\n\t$0\n:::`;
 }
 
-/** The directive name, plus a title placeholder when it needs one. */
+/**
+ * The directive name, plus a title placeholder when it needs one and the
+ * attributes it's written for.
+ */
 function nameLine(spec: DirectiveSpec): string {
-  return spec.titled ? `${spec.name}[\${1:Title}]` : spec.name;
+  const title = spec.titled ? "[${1:Title}]" : "";
+  const attributes = spec.attributes ? `{${spec.attributes}}` : "";
+  return `${spec.name}${title}${attributes}`;
 }
 
 /** The bare closing fence, offered when a container directive is open. */

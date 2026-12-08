@@ -12,6 +12,8 @@ import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
+import { defList } from "micromark-extension-definition-list";
+import { defListFromMarkdown } from "mdast-util-definition-list";
 import {
   applyMathTokens,
   restoreMathTokens,
@@ -59,13 +61,18 @@ export function parseMarkdown(markdown: string): ParsedMarkdown<Root> {
   // Must use processor.data('micromarkExtensions') — remark-parse v11 ignores
   // 'extensions' passed directly as plugin options and only reads from data().
   // Of GFM, only tables are on: strikethrough, autolinks, and footnotes would
-  // change how existing documents read.
+  // change how existing documents read. Definition lists (`Term` / `: text`)
+  // are Pandoc's, not GFM's.
   const parser = unified()
     .data("micromarkExtensions", [
       { disable: { null: ["codeIndented"] } },
       gfmTable(),
+      defList,
     ])
-    .data("fromMarkdownExtensions", [gfmTableFromMarkdown()])
+    .data("fromMarkdownExtensions", [
+      gfmTableFromMarkdown(),
+      defListFromMarkdown,
+    ])
     .use(remarkParse)
     .use(remarkDirective)
     .use(noInlineDirectives);

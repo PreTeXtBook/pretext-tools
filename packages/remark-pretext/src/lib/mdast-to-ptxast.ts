@@ -13,6 +13,7 @@
  *   - Paragraphs  p elements
  *   - Blockquotes  blockquote elements
  *   - Lists  ol/ul elements with li children
+ *   - Definition lists (`Term` / `: text`)  dl elements with titled li children
  *   - Fenced code  program elements
  *   - GFM pipe tables  tabular elements
  *   - Display math (custom parser or mdast `math` nodes)  md elements
@@ -44,6 +45,7 @@ import type {
   AlignType,
 } from "mdast";
 import type { ContainerDirective, LeafDirective } from "mdast-util-directive";
+import type { DefListNode, DefListTermNode } from "mdast-util-definition-list";
 import { applyHeadingAttributes } from "./heading-attributes.js";
 import type { HeadingAttributes } from "./heading-attributes.js";
 import type { Math as CustomMath } from "./math-parser.js";
@@ -143,15 +145,17 @@ function todoInline(type: string, label: string, rawSource: string): Element {
   });
 }
 
+const LIST_ELEMENTS = new Set(["ul", "ol", "dl"]);
+
 /**
- * Wrap orphaned lists (ul/ol) that don't follow paragraphs in <p> elements.
+ * Wrap orphaned lists (ul/ol/dl) that don't follow paragraphs in <p> elements.
  * This ensures PreTeXt schema compliance: lists must be inside <p> tags.
  */
 function nestListsInParagraphs(elements: Element[]): Element[] {
   const result: Element[] = [];
 
   for (const elem of elements) {
-    if (elem.name === "ul" || elem.name === "ol") {
+    if (LIST_ELEMENTS.has(elem.name)) {
       if (result.length > 0 && result[result.length - 1]?.name === "p") {
         // Append list to preceding paragraph
         (result[result.length - 1].children as XastChild[]).push(elem);
@@ -506,10 +510,7 @@ function convertBlockSequence(
     }
 
     // Nest lists inside preceding paragraphs (PreTeXt spec requires lists in <p> tags)
-    if (
-      (converted.name === "ul" || converted.name === "ol") &&
-      result.length > 0
-    ) {
+    if (LIST_ELEMENTS.has(converted.name) && result.length > 0) {
       const prev = result[result.length - 1];
       if (prev?.name === "p") {
         // Append list to preceding paragraph
@@ -600,7 +601,9 @@ function splitDivisionIntroduction(
   return { introduction, rest };
 }
 
-function getHeadingAttrs(heading: Heading): Record<string, string> | undefined {
+function getHeadingAttrs(heading: {
+  data?: unknown;
+}): Record<string, string> | undefined {
   const data = heading.data as HeadingAttributes | undefined;
   return data?.id ? { ...data.attributes, "xml:id": data.id } : undefined;
 }
@@ -644,6 +647,8 @@ const blockHandlers: Record<
   paragraph: (node, ctx) => convertParagraph(node as Paragraph, ctx),
   blockquote: (node, ctx) => convertBlockquote(node as MdastBlockquote, ctx),
   list: (node, ctx) => convertList(node as List, ctx),
+  defList: (node, ctx) =>
+    el("dl", convertDefListItems(node as unknown as DefListNode, ctx)),
   code: (node, ctx) => convertCode(node as Code, ctx),
   table: (node, ctx) => convertTable(node as Table, ctx),
   containerDirective: (node, ctx) =>
@@ -714,6 +719,106 @@ function convertListItem(node: ListItem, ctx: VisitContext): Element {
     ctx,
   );
   return el("li", children);
+}
+
+/**
+ * Convert a definition list to the `<li>`s of a PreTeXt `<dl>`:
+ *
+ * ```markdown
+ * Term {#id}
+ * : What it means.
+ * ```
+ *
+ * Each term is the `<title>` of an `<li>`, and what follows its `: ` is the
+ * rest of that `<li>`. PreTeXt has one title and one body per item, so:
+ *
+ * - several `: ` under one term are run together, as blocks of the one item;
+ * - several terms sharing a `: ` become one title, with a warning.
+ *
+ * Wrapping the list in `:::dl{width=narrow}` gives the `<dl>` attributes.
+ */
+function convertDefListItems(node: DefListNode, ctx: VisitContext): Element[] {
+  const childCtx = {
+    ...ctx,
+    ancestors: [...ctx.ancestors, node as never],
+    depth: ctx.depth + 1,
+  };
+  const items: Element[] = [];
+  let terms: DefListTermNode[] = [];
+  let item: Element | null = null;
+
+  for (const child of node.children) {
+    if (child.type === "defListTerm") {
+      item = null;
+      terms.push(child);
+      continue;
+    }
+    if (!item) {
+      item = buildDefListItem(terms, childCtx);
+      items.push(item);
+      terms = [];
+    }
+    (item.children as XastChild[]).push(
+      ...convertBlockSequence(child.children, childCtx, true),
+    );
+  }
+  return items;
+}
+
+/** The `<li>` for a term (or terms), holding only its `<title>` so far. */
+function buildDefListItem(
+  terms: DefListTermNode[],
+  ctx: VisitContext,
+): Element {
+  if (terms.length > 1 && ctx.messages) {
+    ctx.messages.push({
+      type: "warning",
+      reason: `${terms.length} terms share one description; PreTeXt has one title per item, so they were joined.`,
+      category: "definition-list-terms-joined",
+      position: terms[0].position?.start,
+    });
+  }
+  const title = terms.flatMap((term, index) => [
+    ...(index > 0 ? [text(", ")] : []),
+    ...convertInlineNodes(term.children, ctx),
+  ]);
+  const titled = terms.find((term) => (term.data as HeadingAttributes)?.id);
+  return el("li", [el("title", title)], titled && getHeadingAttrs(titled));
+}
+
+/**
+ * Convert `:::dl{width=narrow}`: the definition list inside, with the
+ * directive's attributes on its `<dl>`. Nothing else belongs in one.
+ */
+function convertDefListDirective(
+  node: ContainerDirective,
+  ctx: VisitContext,
+): Element {
+  const childCtx = {
+    ...ctx,
+    ancestors: [...ctx.ancestors, node],
+    depth: ctx.depth + 1,
+  };
+  const items: Element[] = [];
+  let dropped = 0;
+  for (const child of node.children) {
+    if ((child.type as string) === "defList") {
+      items.push(
+        ...convertDefListItems(child as unknown as DefListNode, childCtx),
+      );
+    } else {
+      dropped += 1;
+    }
+  }
+  if (dropped > 0 && ctx.messages) {
+    ctx.messages.push({
+      type: "warning",
+      reason: `Dropped ${dropped} node(s) from a dl directive that aren't part of a definition list (a dl has no title or other content).`,
+      category: "dropped-content-in-dl",
+      position: node.position?.start,
+    });
+  }
+  return el("dl", items, buildDirectiveAttrs(node));
 }
 
 function convertCode(node: Code, ctx: VisitContext): Element {
@@ -876,6 +981,8 @@ function convertContainerDirective(
       nodeSource(node, ctx),
     );
   }
+
+  if (spec.category === "list-like") return convertDefListDirective(node, ctx);
 
   const attrs = buildDirectiveAttrs(node);
   const directiveChildren = node.children as Array<

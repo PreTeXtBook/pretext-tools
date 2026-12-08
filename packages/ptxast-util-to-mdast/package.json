@@ -41,6 +41,7 @@
   "dependencies": {
     "@pretextbook/ptxast": "^0.2.0",
     "@types/mdast": "^4.0.0",
+    "mdast-util-definition-list": "^2.0.1",
     "mdast-util-directive": "^3.0.0",
     "mdast-util-gfm-table": "^2.0.0",
     "mdast-util-math": "^3.0.0",
