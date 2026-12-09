@@ -6231,6 +6231,7 @@ export const ptxSchemaElementChildren = {
   "listing": {
     "elements": [
       "console",
+      "datafile",
       "idx",
       "plaintitle",
       "program",

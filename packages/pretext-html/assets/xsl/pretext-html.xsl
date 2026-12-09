@@ -111,28 +111,38 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- So the name says "dir", but effectively it is "location". -->
 <!-- But this is not the intent, nor supported, and thus can   -->
 <!-- change without warning.                                   -->
-<xsl:variable name="html.css.dir" select="concat($cdn-prefix, '_static/pretext/css')"/>
+<xsl:variable name="html.css.dir" select="concat($css-cdn-prefix, '_static/pretext/css')"/>
 <!-- Root of the static JS tree (js/ from the pretext core repo) -->
 <xsl:variable name="html.js.root" select="concat($cdn-prefix, '_static/pretext/js')"/>
 <!-- Built distribution files live in a dist/ subdirectory -->
 <xsl:variable name="html.js.dir" select="concat($html.js.root, '/dist')"/>
 
-<!-- Add a prefix for the cdn url, which is empty unless the portable html variable is true -->
+<!-- Add a prefix for the cdn url, which is empty unless CDN resources are selected -->
 <!-- We use version "latest" unless the CLI provides a version -->
 <xsl:param name="cli.version" select="'latest'"/>
+<xsl:variable name="cdn-url">
+    <xsl:text>https://cdn.jsdelivr.net/gh/PreTeXtBook/html-static@</xsl:text>
+    <xsl:value-of select="$cli.version"/>
+    <xsl:text>/dist/</xsl:text>
+</xsl:variable>
 <xsl:variable name="cdn-prefix">
     <xsl:if test="$b-cdn-resources">
-        <xsl:text>https://cdn.jsdelivr.net/gh/PreTeXtBook/html-static@</xsl:text>
-        <xsl:value-of select="$cli.version"/>
-        <xsl:text>/dist/</xsl:text>
+        <xsl:value-of select="$cdn-url"/>
+    </xsl:if>
+</xsl:variable>
+<!-- The theme's CSS has its own switch, so it can be built locally -->
+<!-- while the Javascript comes from the CDN                        -->
+<xsl:variable name="css-cdn-prefix">
+    <xsl:if test="$b-cdn-css">
+        <xsl:value-of select="$cdn-url"/>
     </xsl:if>
 </xsl:variable>
 
-<!-- The css file name is usually "theme.css", but if cdn resources are selected, -->
+<!-- The css file name is usually "theme.css", but if the CSS comes from the CDN, -->
 <!-- then we use a minified version and need to give the full theme name.         -->
 <xsl:variable name="html-css-theme-file">
     <xsl:choose>
-        <xsl:when test="$b-cdn-resources">
+        <xsl:when test="$b-cdn-css">
             <xsl:text>theme-</xsl:text>
             <xsl:value-of select="$html-theme-name"/>
             <xsl:text>.min.css</xsl:text>
@@ -142,6 +152,30 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         </xsl:otherwise>
     </xsl:choose>
 </xsl:variable>
+
+<!-- Warn about publisher choices that a theme from the CDN cannot honor. -->
+<!-- Called from the entry template, so the warnings are printed by a     -->
+<!-- conversion that links to the theme CSS, and not by every stylesheet  -->
+<!-- that imports this one.                                               -->
+<xsl:template name="theme-css-warnings">
+    <xsl:if test="$b-cdn-css">
+        <xsl:if test="$b-portable-html and ($publication/html/resources/@css-host = 'local')">
+            <xsl:message>PTX:WARNING: portable HTML always takes its theme CSS from a CDN, so the publisher file entry  html/resources/@css-host="local"  is ignored.</xsl:message>
+        </xsl:if>
+        <xsl:choose>
+            <!-- the CDN has only the built-in themes -->
+            <xsl:when test="$html-theme-name = 'custom'">
+                <xsl:message>PTX:WARNING: a custom HTML theme is built from your own files, so it cannot come from a CDN, and your pages will link to a theme file that does not exist.<xsl:if test="not($b-portable-html)">  Set  html/resources/@css-host="local"  in your publisher file to build the theme with your output.</xsl:if></xsl:message>
+            </xsl:when>
+            <!-- @theme selects the CDN file, @style and @shell are   -->
+            <!-- deprecated ways to select a theme, any other option  -->
+            <!-- (@palette, @primary-color, ...) customizes the theme -->
+            <xsl:when test="$publication/html/css/@*[not(name() = 'theme' or name() = 'style' or name() = 'shell')]">
+                <xsl:message>PTX:WARNING: the HTML theme CSS comes from a CDN, which has only the basic themes, so these options on  html/css  in your publisher file are ignored:  <xsl:for-each select="$publication/html/css/@*[not(name() = 'theme' or name() = 'style' or name() = 'shell')]"><xsl:value-of select="name()"/><xsl:if test="position() != last()"><xsl:text>, </xsl:text></xsl:if></xsl:for-each>.<xsl:if test="not($b-portable-html)">  Set  html/resources/@css-host="local"  to build a customized theme with your output.</xsl:if></xsl:message>
+            </xsl:when>
+        </xsl:choose>
+    </xsl:if>
+</xsl:template>
 
 <!-- Should we build the SCORM manifest file? -->
 <xsl:param name="html.scorm" select="'no'" />
@@ -290,6 +324,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:apply-templates select="$original" mode="generic-warnings"/>
     <xsl:apply-templates select="$original" mode="element-deprecation-warnings"/>
     <xsl:apply-templates select="$original" mode="parameter-deprecation-warnings"/>
+    <!-- publisher choices that a theme from the CDN cannot honor -->
+    <xsl:call-template name="theme-css-warnings"/>
     <!-- Usually no manifest is created -->
     <xsl:call-template name="runestone-manifest"/>
     <!-- A structured Table of Contents for a React app approach -->
@@ -457,6 +493,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <!-- Open Graph Protocol only in "meta" elements, within "head" -->
             <head xmlns:og="http://ogp.me/ns#" xmlns:book="https://ogp.me/ns/book#">
                 <meta http-equiv="refresh" content="0; URL='{$html-index-page}'" />
+                <xsl:call-template name="robots-meta-element"/>
                 <!-- Add a canonical link here, in generic build case? -->
                 <!-- more "meta" elements for discovery -->
                 <xsl:call-template name="social-meta-info"/>
@@ -1742,7 +1779,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- which is not a cross-reference target (it originates  -->
 <!-- in PG-code), and an error results when the heading in -->
 <!-- the knowl content tries to compute a number           -->
-<xsl:template match="fn|p|blockquote|biblio|biblio/note|interactive/instructions|gi|&DEFINITION-LIKE;|&OPENPROBLEM-LIKE;|&EXAMPLE-LIKE;|&PROJECT-LIKE;|task|&FIGURE-LIKE;|&THEOREM-LIKE;|&PROOF-LIKE;|case|&AXIOM-LIKE;|&REMARK-LIKE;|&COMPUTATION-LIKE;|&ASIDE-LIKE;|poem|assemblage|paragraphs|&GOAL-LIKE;|exercise|&SOLUTION-LIKE;|&DISCUSSION-LIKE;|exercisegroup|md[@pi:authored-one-line]|mrow|li[not(parent::var)]|contributor|fragment" mode="xref-as-knowl">
+<xsl:template match="fn|p|blockquote|biblio|biblio/note|interactive/instructions|gi|&DEFINITION-LIKE;|&OPENPROBLEM-LIKE;|&EXAMPLE-LIKE;|&PROJECT-LIKE;|task|&FIGURE-LIKE;|&THEOREM-LIKE;|&PROOF-LIKE;|case|&AXIOM-LIKE;|&REMARK-LIKE;|&COMPUTATION-LIKE;|&ASIDE-LIKE;|poem|assemblage|paragraphs|&GOAL-LIKE;|exercise|&SOLUTION-LIKE;|&DISCUSSION-LIKE;|exercisegroup|md[@pi:authored-one-line]|mrow|li[not(parent::var)]|contributor|fragment|datafile" mode="xref-as-knowl">
     <xsl:param name="link" select="/.." />
     <xsl:choose>
         <xsl:when test="$b-skip-knowls or $html-xref-knowled = 'never' or $b-portable-html">
@@ -3381,8 +3418,9 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                     <xsl:with-param name="b-original" select="$b-original"/>
                 </xsl:apply-templates>
             </xsl:if>
+            <!-- a static conversion replaces a "datafile" by a "sidebyside" -->
             <div class="listing__contents">
-                <xsl:apply-templates select="program|console">
+                <xsl:apply-templates select="program|console|datafile|sidebyside">
                     <xsl:with-param name="b-original" select="$b-original" />
                     <xsl:with-param name="heading-level" select="$heading-level"/>
                 </xsl:apply-templates>
@@ -6830,8 +6868,12 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:attribute name="role">
             <xsl:text>img</xsl:text>
         </xsl:attribute>
+        <!-- "ptx-embedded-svg" lets CSS give this image the same -->
+        <!-- treatment as an "img" (e.g. a light background in   -->
+        <!-- dark mode) without touching other inline SVGs, such -->
+        <!-- as MathJax output or Mermaid diagrams               -->
         <xsl:attribute name="class">
-            <xsl:text>contained</xsl:text>
+            <xsl:text>contained ptx-embedded-svg</xsl:text>
         </xsl:attribute>
         <xsl:choose>
             <xsl:when test="@decorative = 'yes'">
@@ -7330,6 +7372,10 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:attribute name="class">
             <xsl:text>sidebyside</xsl:text>
         </xsl:attribute>
+        <!-- the static replacement of a "datafile" is a target of an "xref" -->
+        <xsl:if test="@pi:datafile-filename">
+            <xsl:apply-templates select="." mode="html-id-attribute"/>
+        </xsl:if>
         <xsl:if test="$sbsdebug">
             <xsl:attribute name="style">
                 <xsl:text>box-sizing: border-box;</xsl:text>
@@ -9984,7 +10030,32 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- Data Files -->
 
 <xsl:template match="datafile">
-    <xsl:apply-templates select="." mode="runestone-to-interactive"/>
+    <xsl:param name="b-original" select="true()"/>
+
+    <xsl:apply-templates select="." mode="runestone-to-interactive">
+        <xsl:with-param name="b-original" select="$b-original"/>
+    </xsl:apply-templates>
+</xsl:template>
+
+<!-- The content of a knowl for a cross-reference is a duplicate, -->
+<!-- which displays the file without being a Runestone component. -->
+<!-- The enclosing "div" satisfies the knowl's need for a single  -->
+<!-- element around the content.                                  -->
+<xsl:template match="datafile" mode="body">
+    <xsl:apply-templates select="." mode="runestone-to-interactive">
+        <xsl:with-param name="b-original" select="false()"/>
+    </xsl:apply-templates>
+</xsl:template>
+
+<!-- A data file has no number or title, its filename identifies it. -->
+<!-- A static conversion replaces a "datafile" by a "sidebyside",    -->
+<!-- which carries the filename in @pi:datafile-filename.            -->
+<xsl:template match="datafile|sidebyside[@pi:datafile-filename]" mode="tooltip-text">
+    <xsl:apply-templates select="." mode="type-name">
+        <xsl:with-param name="string-id" select="'data'"/>
+    </xsl:apply-templates>
+    <xsl:text>: </xsl:text>
+    <xsl:value-of select="@filename|@pi:datafile-filename"/>
 </xsl:template>
 
 <!-- Queries -->
@@ -11690,6 +11761,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <!-- Start with what is required by iframes -->
 <xsl:variable name="file-wrap-iframe-head-cache">
+    <xsl:call-template name="robots-meta-element"/>
     <xsl:call-template name="fonts"/>
     <xsl:call-template name="font-awesome"/>
     <xsl:call-template name="css"/>
@@ -12060,6 +12132,28 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>Authored in PreTeXt</xsl:text>
         </xsl:attribute>
     </meta>
+</xsl:template>
+
+<!-- ########### -->
+<!-- Meta robots -->
+<!-- ########### -->
+
+<!-- A publisher's choice of "html/@visibility" becomes an        -->
+<!-- instruction to search engines and other crawlers.  A public  -->
+<!-- publication invites them to index its pages and follow its   -->
+<!-- links.  An unlisted publication is readable by anybody with  -->
+<!-- its address, but asks them to not.  A crawler may ignore     -->
+<!-- the request.  With no choice made, there is no element, so   -->
+<!-- the output shows whether a publisher opted in or out.        -->
+<xsl:template name="robots-meta-element">
+    <xsl:choose>
+        <xsl:when test="$visibility = 'public'">
+            <meta name="robots" content="index, follow"/>
+        </xsl:when>
+        <xsl:when test="$visibility = 'unlisted'">
+            <meta name="robots" content="noindex, nofollow"/>
+        </xsl:when>
+    </xsl:choose>
 </xsl:template>
 
 <!-- ################### -->

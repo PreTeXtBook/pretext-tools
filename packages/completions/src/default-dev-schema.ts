@@ -6234,6 +6234,7 @@ export const defaultDevSchema: CompletionSchema = {
   "listing": {
     "elements": [
       "console",
+      "datafile",
       "idx",
       "plaintitle",
       "program",
