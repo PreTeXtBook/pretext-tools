@@ -1,5 +1,13 @@
 # @pretextbook/import
 
+## 0.17.6
+
+### Patch Changes
+
+- Updated dependencies [0fe60be]
+- Updated dependencies [985c71a]
+  - @pretextbook/remark-pretext@0.5.0
+
 ## 0.17.5
 
 ### Patch Changes
