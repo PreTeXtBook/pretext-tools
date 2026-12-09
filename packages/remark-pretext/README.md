@@ -152,6 +152,32 @@ division: worksheet
 A `<paragraphs>` division, titled "Part A".
 ```
 
+### Paragraphs
+
+A heading becomes a `<paragraphs>` only once the hierarchy is used up. To put
+one higher up, as a titled group of blocks in a division that has no
+subdivisions, use the `paragraphs` directive:
+
+```markdown
+## Course Policies
+
+Some opening text.
+
+:::paragraphs[Attendance]{#p-attendance}
+Come to class.
+:::
+
+More of the section's own text.
+```
+
+Unlike a heading, it has an end, so the division carries on after it, and it
+doesn't change what deeper headings mean. It can't hold a heading itself, and
+it goes directly in a division: it can hold a `remark` or a `theorem`, but
+putting it inside one gets a warning.
+Converting back to Markdown (`@pretextbook/ptxast-util-to-mdast`) writes a
+`<paragraphs>` as a heading only where that heading would read back the same,
+and as this directive everywhere else.
+
 ### Attributes from frontmatter
 
 `xmlid:`, `label:`, and `component:` frontmatter fields become `xml:id`,
@@ -322,4 +348,5 @@ aren't PreTeXt (`<br>`, `<div>`) come out as a `<TODO>` holding the source.
 | proof-like      | `proof`, `case`                                                                                                                |
 | solution-like   | `solution`, `hint`, `answer`                                                                                                   |
 | figure-like     | `table` (around a pipe table; see [Tables](#tables))                                                                           |
+| division-like   | `paragraphs` (see [Paragraphs](#paragraphs))                                                                                   |
 | list-like       | `dl` (around a definition list; see [Description lists](#description-lists))                                                   |

@@ -984,6 +984,21 @@ function convertContainerDirective(
 
   if (spec.category === "list-like") return convertDefListDirective(node, ctx);
 
+  // A division belongs to a division, not to a block: `<paragraphs>` can hold
+  // a `<remark>`, but nothing `*-like` can hold a `<paragraphs>`. It's still
+  // converted, so nothing is lost, and the schema flags where it ended up.
+  const enclosing = ctx.ancestors.find(
+    (ancestor) => ancestor.type === "containerDirective",
+  ) as ContainerDirective | undefined;
+  if (spec.category === "division-like" && enclosing && ctx.messages) {
+    ctx.messages.push({
+      type: "warning",
+      reason: `A ${node.name} can't go inside a ${enclosing.name}; it belongs directly in a division.`,
+      category: "misplaced-division",
+      position: node.position?.start,
+    });
+  }
+
   const attrs = buildDirectiveAttrs(node);
   const directiveChildren = node.children as Array<
     BlockContent | DefinitionContent

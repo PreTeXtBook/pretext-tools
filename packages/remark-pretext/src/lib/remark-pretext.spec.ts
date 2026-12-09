@@ -2062,3 +2062,64 @@ describe("definition lists", () => {
     );
   });
 });
+
+describe("paragraphs directive", () => {
+  const xml = (md: string) => markdownToPretext(md);
+
+  it("puts a titled paragraphs among a division's blocks", () => {
+    expect(
+      xml(
+        "# Ch\n\n## Policies\n\nBefore.\n\n" +
+          ":::paragraphs[Attendance]{#p-att}\nCome to class.\n\n- a\n:::\n\n" +
+          "After.\n",
+      ),
+    ).toBe(
+      "<chapter><title>Ch</title><section><title>Policies</title>" +
+        "<p>Before.</p>" +
+        '<paragraphs xml:id="p-att"><title>Attendance</title>' +
+        "<p>Come to class.<ul><li><p>a</p></li></ul></p></paragraphs>" +
+        "<p>After.</p></section></chapter>",
+    );
+  });
+
+  it("supports the indented Paragraphs: form", () => {
+    expect(
+      xml("# Ch\n\nParagraphs[Late work]:\n    Two days.\n\nAfter.\n"),
+    ).toBe(
+      "<chapter><title>Ch</title>" +
+        "<paragraphs><title>Late work</title><p>Two days.</p></paragraphs>" +
+        "<p>After.</p></chapter>",
+    );
+  });
+
+  it("leaves heading depth alone", () => {
+    expect(
+      xml("# Ch\n\n:::paragraphs[A]\nText.\n:::\n\n## Sec\n\nMore.\n"),
+    ).toBe(
+      "<chapter><title>Ch</title><introduction>" +
+        "<paragraphs><title>A</title><p>Text.</p></paragraphs>" +
+        "</introduction><section><title>Sec</title><p>More.</p></section>" +
+        "</chapter>",
+    );
+  });
+
+  it("warns when one is inside another directive", () => {
+    const { tree, source } = parseMarkdown(
+      "::::remark\n:::paragraphs[A]\nText.\n:::\n::::\n",
+    );
+    const { messages } = mdastToPtxastWithDiagnostics(tree, source);
+    expect(messages.map((message) => message.category)).toEqual([
+      "misplaced-division",
+    ]);
+  });
+
+  it("flags a heading inside one, which can't hold a division", () => {
+    const { tree, source } = parseMarkdown(
+      ":::paragraphs[A]\n## Not here\n\nText.\n:::\n",
+    );
+    const { messages } = mdastToPtxastWithDiagnostics(tree, source);
+    expect(messages.map((message) => message.category)).toEqual([
+      "unknown-block-type",
+    ]);
+  });
+});
