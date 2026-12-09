@@ -907,3 +907,58 @@ describe("description lists", () => {
     expect(markdownToPretext(toMarkdown(chapter))).toBe(chapter);
   });
 });
+
+describe("paragraphs", () => {
+  const toMarkdown = (xml: string) =>
+    ptxastToMarkdown(fromXml(xml) as unknown as Root);
+  const PARAGRAPHS =
+    '<paragraphs xml:id="a"><title>A</title><p>One.</p></paragraphs>';
+
+  it("writes a paragraphs above the bottom of the hierarchy as a directive", () => {
+    expect(toMarkdown(`<chapter><title>T</title>${PARAGRAPHS}</chapter>`)).toBe(
+      "# T\n\n:::paragraphs[A]{#a}\nOne.\n:::\n",
+    );
+  });
+
+  it("writes one with other blocks beside it as a directive", () => {
+    expect(
+      toMarkdown(
+        `<worksheet><title>T</title>${PARAGRAPHS}<p>After.</p></worksheet>`,
+      ),
+    ).toBe(
+      "---\ndivision: worksheet\n---\n\n" +
+        "# T\n\n:::paragraphs[A]{#a}\nOne.\n:::\n\nAfter.\n",
+    );
+  });
+
+  it("keeps the heading where it reads back as a paragraphs", () => {
+    expect(
+      toMarkdown(`<worksheet><title>T</title>${PARAGRAPHS}</worksheet>`),
+    ).toBe("---\ndivision: worksheet\n---\n\n# T\n\n## A {#a}\n\nOne.\n");
+  });
+
+  it.each([
+    ["in a chapter", `<chapter><title>T</title>${PARAGRAPHS}</chapter>`],
+    [
+      "between blocks of a section",
+      "<chapter><title>T</title><section><title>S</title><p>Before.</p>" +
+        `${PARAGRAPHS}<p>After.</p></section></chapter>`,
+    ],
+    [
+      "followed by a block in a worksheet",
+      `<worksheet><title>T</title>${PARAGRAPHS}<p>After.</p></worksheet>`,
+    ],
+    [
+      "alone in a worksheet",
+      `<worksheet><title>T</title>${PARAGRAPHS}</worksheet>`,
+    ],
+    [
+      "below a subsubsection",
+      "<chapter><title>T</title><section><title>S</title>" +
+        "<subsection><title>SS</title><subsubsection><title>SSS</title>" +
+        `${PARAGRAPHS}</subsubsection></subsection></section></chapter>`,
+    ],
+  ])("round-trips a paragraphs %s", (_, xml) => {
+    expect(markdownToPretext(toMarkdown(xml))).toBe(xml);
+  });
+});

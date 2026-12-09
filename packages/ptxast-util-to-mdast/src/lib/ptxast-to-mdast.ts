@@ -41,13 +41,20 @@ import type {
   DefListTermNode,
   DefListDescriptionNode,
 } from "mdast-util-definition-list";
-import type { Root, Element, ElementContent } from "@pretextbook/ptxast";
+import type {
+  Root,
+  Element,
+  ElementContent,
+  TopLevelDivisionType,
+} from "@pretextbook/ptxast";
 import {
   getPtxTextContent,
   DIVISION_HIERARCHY,
   EXTRA_DIVISION_TYPES,
   TITLELESS_DIVISION_TYPES as TITLELESS_DIVISION_TYPE_LIST,
   isTitlelessDivisionType,
+  isTopLevelDivisionType,
+  divisionTypeAtRelativeDepth,
 } from "@pretextbook/ptxast";
 
 // ---------------------------------------------------------------------------
@@ -95,12 +102,18 @@ type DirectiveCategory =
   | "example-like" // no statement wrapper
   | "proof-like" // no statement wrapper
   | "solution-like" // no statement wrapper
-  | "figure-like"; // no statement wrapper
+  | "figure-like" // no statement wrapper
+  | "division-like"; // no statement wrapper; holds blocks, never held by one
 
 interface DirectiveMeta {
   name: string;
   category: DirectiveCategory;
 }
+
+const PARAGRAPHS_DIRECTIVE: DirectiveMeta = {
+  name: "paragraphs",
+  category: "division-like",
+};
 
 const TYPE_TO_DIRECTIVE = new Map<string, DirectiveMeta>([
   // theorem-like
@@ -143,6 +156,8 @@ const TYPE_TO_DIRECTIVE = new Map<string, DirectiveMeta>([
   ["answer", { name: "answer", category: "solution-like" }],
   // figure-like: a titled wrapper; `:::table[Title]` around a pipe table
   ["table", { name: "table", category: "figure-like" }],
+  // a `<paragraphs>` that a heading can't stand for; see `flattenChildren`
+  ["paragraphs", PARAGRAPHS_DIRECTIVE],
 ]);
 
 // theorem-like and definition-like wrap body in <statement>
@@ -154,10 +169,11 @@ const HAS_STATEMENT_WRAPPER = new Set(["theorem-like", "definition-like"]);
 
 /** Convert an xast Root (PreTeXt document) to an mdast Root. */
 export function ptxastToMdast(root: Root): MdastRoot {
-  return {
-    type: "root",
-    children: flattenChildren(root.children as ElementContent[], 1),
-  };
+  const children = root.children as ElementContent[];
+  const outermost = findTopLevelDivision(children);
+  const topLevel =
+    outermost && isTopLevelDivisionType(outermost) ? outermost : "chapter";
+  return { type: "root", children: flattenChildren(children, 1, topLevel) };
 }
 
 /** The outermost division's name plus the subset of its attributes that
@@ -220,13 +236,24 @@ export function findTopLevelDivision(
 /**
  * Convert an array of xast ElementContent nodes to mdast. `depth` (1-based,
  * clamped to 6) is the heading depth that the next division encountered at
- * this level should use; nested divisions go one level deeper.
+ * this level should use; nested divisions go one level deeper. `topLevel` is
+ * the division a depth-1 heading stands for.
+ *
+ * A `<paragraphs>` is a heading only where reading that heading back gives
+ * the same thing: at a depth where the hierarchy has run out, and with nothing
+ * but other `<paragraphs>` beside it (a heading has no end, so it would take
+ * in whatever followed, and push whatever came before into an
+ * `<introduction>`). Anywhere else it's a `:::paragraphs[Title]` directive.
  */
 function flattenChildren(
   nodes: ElementContent[],
   depth: number,
+  topLevel: TopLevelDivisionType,
 ): MdastContent[] {
   const result: MdastContent[] = [];
+  const paragraphsAsHeadings =
+    divisionTypeAtRelativeDepth(topLevel, depth) === "paragraphs" &&
+    nodes.every((n) => n.type !== "element" || n.name === "paragraphs");
   for (const node of nodes) {
     if (node.type !== "element") continue;
     const el = node as Element;
@@ -234,10 +261,16 @@ function flattenChildren(
       TRANSPARENT_TYPES.has(el.name) ||
       TITLELESS_DIVISION_TYPES.has(el.name)
     ) {
-      result.push(...flattenChildren(el.children, depth));
+      result.push(...flattenChildren(el.children, depth, topLevel));
+    } else if (el.name === "paragraphs" && !paragraphsAsHeadings) {
+      result.push(convertDirective(el, PARAGRAPHS_DIRECTIVE));
     } else if (DIVISION_TYPE_NAMES.has(el.name)) {
       result.push(
-        ...flattenDivision(el, Math.min(depth, 6) as 1 | 2 | 3 | 4 | 5 | 6),
+        ...flattenDivision(
+          el,
+          Math.min(depth, 6) as 1 | 2 | 3 | 4 | 5 | 6,
+          topLevel,
+        ),
       );
     } else {
       result.push(...convertBlocks(el));
@@ -249,6 +282,7 @@ function flattenChildren(
 function flattenDivision(
   el: Element,
   depth: 1 | 2 | 3 | 4 | 5 | 6,
+  topLevel: TopLevelDivisionType,
 ): MdastContent[] {
   const result: MdastContent[] = [];
   const attrs = el.attributes ?? {};
@@ -272,8 +306,7 @@ function flattenDivision(
   };
   result.push(heading);
 
-  const childDepth = Math.min(depth + 1, 6) as 1 | 2 | 3 | 4 | 5 | 6;
-  result.push(...flattenChildren(restChildren, childDepth));
+  result.push(...flattenChildren(restChildren, depth + 1, topLevel));
 
   return result;
 }

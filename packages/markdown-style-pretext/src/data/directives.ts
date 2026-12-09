@@ -97,6 +97,19 @@ const CONTAINER_SEEDS: Record<string, ContainerSeed> = {
       "A pipe table on its own, outside `:::table`, is a bare `<tabular>`.",
   },
 
+  // division-like (a titled run of blocks, lighter than a subdivision; it
+  // holds the other blocks, and none of them can hold it)
+  paragraphs: {
+    category: "division-like",
+    requiresStatement: false,
+    titled: true,
+    documentation:
+      "A titled, unnumbered group of blocks (`<paragraphs>`) inside a " +
+      "division that has no subdivisions. Unlike a heading it has an end, so " +
+      "the division's own text can carry on after it. It goes directly in a " +
+      "division, never inside another directive.",
+  },
+
   // list-like (attributes for the list inside)
   dl: {
     category: "list-like",

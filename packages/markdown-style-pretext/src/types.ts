@@ -36,6 +36,7 @@ export type DirectiveCategory =
   | "exercise-like"
   | "solution-like"
   | "figure-like"
+  | "division-like"
   | "list-like";
 
 /**

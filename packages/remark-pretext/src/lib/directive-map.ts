@@ -19,6 +19,7 @@ export type DirectiveCategory =
   | "exercise-like"
   | "solution-like"
   | "figure-like"
+  | "division-like"
   | "list-like";
 
 /**
@@ -217,6 +218,15 @@ export const DIRECTIVE_SPEC_TABLE: Readonly<Record<string, DirectiveSpec>> = {
   // figure-like (a titled wrapper around one piece of content, which for
   // `table` is a pipe table → <tabular>: `:::table[Caption]{#id}`)
   table: { type: "table", category: "figure-like", requiresStatement: false },
+
+  // division-like (a titled run of blocks inside a division that has no
+  // subdivisions; a heading only gives one once the hierarchy is used up).
+  // It holds the other blocks, and none of them can hold it.
+  paragraphs: {
+    type: "paragraphs",
+    category: "division-like",
+    requiresStatement: false,
+  },
 
   // list-like (attributes for the list inside, which Markdown has no place
   // for: `:::dl{width=narrow}` around a definition list)
