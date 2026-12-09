@@ -1,5 +1,11 @@
 # @pretextbook/pretext-html
 
+## 0.21.5
+
+### Patch Changes
+
+- 65c29b8: Sync PreTeXt schemas and XSL to pretext-cli v2.59.0 (core commit c293839).
+
 ## 0.21.4
 
 ### Patch Changes

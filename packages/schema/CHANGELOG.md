@@ -1,5 +1,11 @@
 # @pretextbook/schema
 
+## 0.7.7
+
+### Patch Changes
+
+- 65c29b8: Sync PreTeXt schemas and XSL to pretext-cli v2.59.0 (core commit c293839).
+
 ## 0.7.6
 
 ### Patch Changes
