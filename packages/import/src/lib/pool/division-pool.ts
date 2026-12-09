@@ -17,7 +17,7 @@ import {
 } from "../layout/xml-scan";
 import {
   filePrefixForDivision,
-  isDivisionTag,
+  isSplittableDivisionTag,
   rootTagOf,
   type PretextDivisionTag,
   type PretextRootTag,
@@ -144,7 +144,9 @@ interface SplitContext {
  * Any tag in the PreTeXt division vocabulary is a split point, so a book's
  * frontmatter, parts, appendices, and worksheets travel the same path as its
  * chapters — which is what an existing project imported from `project.ptx`
- * actually contains.
+ * actually contains. The exceptions are a division's `<introduction>` and
+ * `<conclusion>`, which are its own text rather than a piece of it and stay
+ * where they are, around the placeholders (`isSplittableDivisionTag`).
  */
 function splitChildDivisions(
   inner: string,
@@ -155,7 +157,10 @@ function splitChildDivisions(
   if (depth > context.maxDepth) {
     return inner;
   }
-  const childSpans = findTopLevelElementsMatching(inner, isDivisionTag);
+  const childSpans = findTopLevelElementsMatching(
+    inner,
+    isSplittableDivisionTag,
+  );
   if (childSpans.length === 0) {
     return inner;
   }

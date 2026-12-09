@@ -1,11 +1,12 @@
-// The PreTeXt division vocabulary the import pipeline can split on.
+// The PreTeXt division vocabulary the import pipeline works in.
 //
-// A "division" here means an element that can legitimately live in its own
-// file behind an `xi:include` — which is also what pretext-plus stores as a
-// division record (its own `SECTION_TAGS` matches this list). Elements that
-// are structural but never chunked on their own (`<objectives>`, …) are
-// deliberately absent: splitting them produces files no author would have
-// written.
+// A "division" here means an element that structures a document and can be
+// named as a place in it: a level to retarget onto, a piece to cherry-pick, a
+// shape to recognise in a paste. Most can also legitimately live in a file of
+// their own behind an `xi:include` — which is what pretext-plus stores as a
+// division record — and those are what the pool splits at. The exceptions are
+// `PRETEXT_INLINE_DIVISION_TAGS` below. Elements that are structural but never
+// divisions at all (`<objectives>`, …) are deliberately absent.
 
 /** Root elements of a PreTeXt document. */
 export const PRETEXT_ROOT_TAGS = ["book", "article", "slideshow"] as const;
@@ -41,6 +42,23 @@ export const PRETEXT_DIVISION_TAGS = [
 export type PretextRootTag = (typeof PRETEXT_ROOT_TAGS)[number];
 export type PretextDivisionTag = (typeof PRETEXT_DIVISION_TAGS)[number];
 
+/**
+ * Divisions that stay inside their parent when a document is split (SPEC
+ * §3.8). An `<introduction>` is what its division says before its first
+ * subdivision and a `<conclusion>` what it says after its last: each is that
+ * division's own text, a few paragraphs with no title of their own, and reads
+ * as such only in place. Lifted out, it becomes a file (or, in pretext-plus, a
+ * record in the contents tree) that no author would have made, while the
+ * division it came from is left holding nothing but includes.
+ *
+ * They remain division tags for everything else: an introduction can still be
+ * cherry-picked, and a pasted `<introduction>` is still placed as one.
+ */
+export const PRETEXT_INLINE_DIVISION_TAGS = [
+  "introduction",
+  "conclusion",
+] as const satisfies readonly PretextDivisionTag[];
+
 /** `name` as a root tag, or `undefined` when it does not name one. */
 export function rootTagOf(name: string): PretextRootTag | undefined {
   return (PRETEXT_ROOT_TAGS as readonly string[]).includes(name)
@@ -52,6 +70,20 @@ const DIVISION_TAG_SET: ReadonlySet<string> = new Set(PRETEXT_DIVISION_TAGS);
 
 export function isDivisionTag(name: string): name is PretextDivisionTag {
   return DIVISION_TAG_SET.has(name);
+}
+
+const INLINE_DIVISION_TAG_SET: ReadonlySet<string> = new Set(
+  PRETEXT_INLINE_DIVISION_TAGS,
+);
+
+/**
+ * Whether a division of this tag is lifted into its own file or record when
+ * its parent is split: every division tag except the inline ones.
+ */
+export function isSplittableDivisionTag(
+  name: string,
+): name is PretextDivisionTag {
+  return DIVISION_TAG_SET.has(name) && !INLINE_DIVISION_TAG_SET.has(name);
 }
 
 /**

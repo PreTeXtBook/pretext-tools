@@ -94,7 +94,7 @@ describe("buildDivisionPool", () => {
     expect(generated?.content).toContain('xml:id="methods-sec-02"');
   });
 
-  it("splits handout, introduction, and conclusion divisions and their contents", () => {
+  it("splits handout and worksheet divisions and their contents", () => {
     const source = `<pretext><article xml:id="art">
   <title>Doc</title>
   <section xml:id="sec-a">
@@ -132,7 +132,7 @@ describe("buildDivisionPool", () => {
     ).toContain("<p>z</p>");
   });
 
-  it("splits introduction and conclusion out of a chapter", () => {
+  it("leaves a chapter's introduction and conclusion inline, around its placeholders", () => {
     const source = `<pretext><book><title>T</title>
 <chapter xml:id="ch-1">
   <title>One</title>
@@ -144,18 +144,69 @@ describe("buildDivisionPool", () => {
 
     const { project } = buildDivisionPool(source, { splitLevel: 2 });
 
+    expect(project.divisions.map((d) => d.xmlId)).toEqual([
+      "document",
+      "ch-1-sec",
+      "ch-1",
+    ]);
     const chapter = project.divisions.find((d) => d.xmlId === "ch-1");
-    expect(chapter?.content).toContain('<plus:introduction ref="ch-1-intro"/>');
-    expect(chapter?.content).toContain('<plus:conclusion ref="ch-1-outro"/>');
-    expect(chapter?.content).not.toContain("<p>intro</p>");
-    expect(chapter?.content).not.toContain("<p>outro</p>");
+    expect(chapter?.content).not.toContain("<plus:introduction");
+    expect(chapter?.content).not.toContain("<plus:conclusion");
+    // Each stays whole and in order: introduction, the section's placeholder,
+    // conclusion.
+    expect(chapter?.content).toMatch(
+      /<introduction xml:id="ch-1-intro"><p>intro<\/p><\/introduction>\s*<plus:section ref="ch-1-sec"\/>\s*<conclusion xml:id="ch-1-outro"><p>outro<\/p><\/conclusion>/,
+    );
+  });
+
+  it("numbers generated ids by the divisions that were split, not the introduction beside them", () => {
+    const source = `<pretext><article><title>T</title>
+<introduction><p>intro</p></introduction>
+<section><title>A</title><p>a</p></section>
+<section><title>B</title><p>b</p></section>
+</article></pretext>`;
+
+    const { project } = buildDivisionPool(source, { splitLevel: 1 });
 
     expect(
-      project.divisions.find((d) => d.xmlId === "ch-1-intro")?.content,
-    ).toContain("<p>intro</p>");
-    expect(
-      project.divisions.find((d) => d.xmlId === "ch-1-outro")?.content,
-    ).toContain("<p>outro</p>");
+      project.divisions.filter((d) => !d.isRoot).map((d) => d.xmlId),
+    ).toEqual(["sec-01", "sec-02"]);
+    const root = project.divisions.find((d) => d.isRoot);
+    expect(root?.content).toContain(
+      "<introduction><p>intro</p></introduction>",
+    );
+  });
+
+  it("keeps a book's front and back matter as divisions that hold their own", () => {
+    const source = `<pretext><book xml:id="bk"><title>T</title>
+<frontmatter xml:id="frontmatter">
+  <bibinfo><author><personname>A</personname></author></bibinfo>
+  <titlepage><titlepage-items/></titlepage>
+  <preface xml:id="preface"><p>hello</p></preface>
+</frontmatter>
+<chapter xml:id="ch-1"><title>One</title><p>a</p></chapter>
+<backmatter xml:id="backmatter">
+  <appendix xml:id="app-a"><title>A</title><p>extra</p></appendix>
+</backmatter>
+</book></pretext>`;
+
+    const { project } = buildDivisionPool(source, { splitLevel: 2 });
+
+    const root = project.divisions.find((d) => d.isRoot);
+    expect(root?.content).toMatch(
+      /<plus:frontmatter ref="frontmatter"\/>\s*<plus:chapter ref="ch-1"\/>\s*<plus:backmatter ref="backmatter"\/>/,
+    );
+    const front = project.divisions.find((d) => d.xmlId === "frontmatter");
+    expect(front?.type).toBe("frontmatter");
+    // What is not a division stays in the frontmatter's own source.
+    expect(front?.content).toContain("<bibinfo>");
+    expect(front?.content).toContain("<titlepage>");
+    expect(front?.content).toContain('<plus:preface ref="preface"/>');
+    const back = project.divisions.find((d) => d.xmlId === "backmatter");
+    expect(back?.content).toContain('<plus:appendix ref="app-a"/>');
+    expect(project.divisions.find((d) => d.xmlId === "app-a")?.type).toBe(
+      "appendix",
+    );
   });
 
   it("generates ids for chapters without xml:id and warns", () => {
