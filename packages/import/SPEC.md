@@ -260,9 +260,14 @@ offer a live split-depth control (the wizard does).
 
 Any tag in the PreTeXt division vocabulary (`lib/pretext-divisions.ts`) is a
 split point, not just `chapter`/`section` — which is what an existing project
-imported from `project.ptx` actually contains. Elements that are structural but
-never chunked on their own (`<introduction>`, `<conclusion>`) are deliberately
-excluded.
+imported from `project.ptx` actually contains. Two are deliberately excluded:
+`<introduction>` and `<conclusion>` (`PRETEXT_INLINE_DIVISION_TAGS`) are a
+division's own text rather than a piece of it, so they are never chunked on
+their own. They stay in their parent's content exactly as written, before its
+first placeholder and after its last, and generated ids count only the
+divisions that were split (`sec-01` is the first section, whether or not an
+introduction precedes it). They remain division tags everywhere else — the
+cherry-pick tree lists them, and a pasted `<introduction>` is placed as one.
 
 Each extracted division:
 
