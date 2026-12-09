@@ -1,5 +1,12 @@
 # @pretextbook/markdown-style-pretext
 
+## 0.3.0
+
+### Minor Changes
+
+- 0fe60be: Description lists in Markdown-style PreTeXt. A Pandoc-style definition list (a term on its own line, then lines starting with `: `) converts to a `<dl>`, with each term as the `<title>` of its `<li>`; a trailing `{#id}` on the term gives the item its `xml:id`. Wrap the list in `:::dl{width=narrow}` to set attributes on the `<dl>`, such as the width of the column of terms. Converting PreTeXt back to Markdown writes a `<dl>` the same way, and now keeps a list that sits inside a `<p>` instead of dropping it. The editor completes `:::dl` with a `width` choice and a starter list.
+- 985c71a: A `paragraphs` directive for Markdown-style PreTeXt. `:::paragraphs[Title]{#id}` (or the indented `Paragraphs[Title]:`) puts a `<paragraphs>` anywhere among a division's blocks, where before one could only come from a heading deeper than the hierarchy. Converting PreTeXt back to Markdown now writes a `<paragraphs>` as this directive unless a heading would read back the same, fixing a `<paragraphs>` in a chapter or section coming back as a subdivision. The editor completes `:::paragraphs` with a title placeholder.
+
 ## 0.2.0
 
 ### Minor Changes
