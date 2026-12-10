@@ -914,10 +914,45 @@ describe("paragraphs", () => {
   const PARAGRAPHS =
     '<paragraphs xml:id="a"><title>A</title><p>One.</p></paragraphs>';
 
-  it("writes a paragraphs above the bottom of the hierarchy as a directive", () => {
+  it("writes a paragraphs above the bottom of the hierarchy as a heading that skips a level", () => {
     expect(toMarkdown(`<chapter><title>T</title>${PARAGRAPHS}</chapter>`)).toBe(
-      "# T\n\n:::paragraphs[A]{#a}\nOne.\n:::\n",
+      "# T\n\n### A {#a}\n\nOne.\n",
     );
+    expect(
+      toMarkdown(
+        "<chapter><title>T</title><section><title>S</title>" +
+          `${PARAGRAPHS}</section></chapter>`,
+      ),
+    ).toBe("# T\n\n## S\n\n#### A {#a}\n\nOne.\n");
+  });
+
+  it("keeps the heading after the division's own blocks", () => {
+    expect(
+      toMarkdown(
+        `<chapter><title>T</title><p>Before.</p>${PARAGRAPHS}</chapter>`,
+      ),
+    ).toBe("# T\n\nBefore.\n\n### A {#a}\n\nOne.\n");
+  });
+
+  it("writes them all as directives when a block follows any of them", () => {
+    expect(
+      toMarkdown(
+        `<chapter><title>T</title>${PARAGRAPHS}<p>Mid.</p>` +
+          "<paragraphs><title>B</title><p>Two.</p></paragraphs></chapter>",
+      ),
+    ).toBe(
+      "# T\n\n:::paragraphs[A]{#a}\nOne.\n:::\n\nMid.\n\n" +
+        ":::paragraphs[B]\nTwo.\n:::\n",
+    );
+  });
+
+  it("writes one in a conclusion as a directive, since a heading there would join the last subdivision", () => {
+    expect(
+      toMarkdown(
+        "<chapter><title>T</title><section><title>S</title><p>B.</p>" +
+          `</section><conclusion>${PARAGRAPHS}</conclusion></chapter>`,
+      ),
+    ).toBe("# T\n\n## S\n\nB.\n\n:::paragraphs[A]{#a}\nOne.\n:::\n");
   });
 
   it("writes one with other blocks beside it as a directive", () => {
@@ -939,6 +974,22 @@ describe("paragraphs", () => {
 
   it.each([
     ["in a chapter", `<chapter><title>T</title>${PARAGRAPHS}</chapter>`],
+    [
+      "after blocks of a chapter, beside another",
+      `<chapter><title>T</title><p>Before.</p>${PARAGRAPHS}` +
+        "<paragraphs><title>B</title><p>Two.</p></paragraphs></chapter>",
+    ],
+    [
+      "in an introduction before a section",
+      "<chapter><title>T</title><introduction><p>I.</p>" +
+        `${PARAGRAPHS}</introduction>` +
+        "<section><title>S</title><p>B.</p></section></chapter>",
+    ],
+    [
+      "with blocks after it and another paragraphs",
+      `<chapter><title>T</title>${PARAGRAPHS}<p>Mid.</p>` +
+        "<paragraphs><title>B</title><p>Two.</p></paragraphs></chapter>",
+    ],
     [
       "between blocks of a section",
       "<chapter><title>T</title><section><title>S</title><p>Before.</p>" +

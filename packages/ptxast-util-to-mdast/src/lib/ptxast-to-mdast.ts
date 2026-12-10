@@ -237,46 +237,94 @@ export function findTopLevelDivision(
  * Convert an array of xast ElementContent nodes to mdast. `depth` (1-based,
  * clamped to 6) is the heading depth that the next division encountered at
  * this level should use; nested divisions go one level deeper. `topLevel` is
- * the division a depth-1 heading stands for.
+ * the division a depth-1 heading stands for. `afterHeading` says a heading
+ * has already been written at this level, by the parent of a spliced-in
+ * `<introduction>`/`<conclusion>`.
  *
- * A `<paragraphs>` is a heading only where reading that heading back gives
- * the same thing: at a depth where the hierarchy has run out, and with nothing
- * but other `<paragraphs>` beside it (a heading has no end, so it would take
- * in whatever followed, and push whatever came before into an
- * `<introduction>`). Anywhere else it's a `:::paragraphs[Title]` directive.
+ * A `<paragraphs>` is a heading where that reads back the same (see
+ * `paragraphsHeadingDepth`), and a `:::paragraphs[Title]` directive anywhere
+ * else.
  */
 function flattenChildren(
   nodes: ElementContent[],
   depth: number,
   topLevel: TopLevelDivisionType,
+  afterHeading = false,
 ): MdastContent[] {
   const result: MdastContent[] = [];
-  const paragraphsAsHeadings =
-    divisionTypeAtRelativeDepth(topLevel, depth) === "paragraphs" &&
-    nodes.every((n) => n.type !== "element" || n.name === "paragraphs");
+  const paragraphsDepth = paragraphsHeadingDepth(
+    nodes,
+    depth,
+    topLevel,
+    afterHeading,
+  );
+  let headingWritten = afterHeading;
   for (const node of nodes) {
     if (node.type !== "element") continue;
     const el = node as Element;
+    let converted: MdastContent[];
     if (
       TRANSPARENT_TYPES.has(el.name) ||
       TITLELESS_DIVISION_TYPES.has(el.name)
     ) {
-      result.push(...flattenChildren(el.children, depth, topLevel));
-    } else if (el.name === "paragraphs" && !paragraphsAsHeadings) {
-      result.push(convertDirective(el, PARAGRAPHS_DIRECTIVE));
+      converted = flattenChildren(el.children, depth, topLevel, headingWritten);
+    } else if (el.name === "paragraphs") {
+      converted =
+        paragraphsDepth === undefined
+          ? [convertDirective(el, PARAGRAPHS_DIRECTIVE)]
+          : flattenDivision(el, clampDepth(paragraphsDepth), topLevel);
     } else if (DIVISION_TYPE_NAMES.has(el.name)) {
-      result.push(
-        ...flattenDivision(
-          el,
-          Math.min(depth, 6) as 1 | 2 | 3 | 4 | 5 | 6,
-          topLevel,
-        ),
-      );
+      converted = flattenDivision(el, clampDepth(depth), topLevel);
     } else {
-      result.push(...convertBlocks(el));
+      converted = convertBlocks(el);
     }
+    result.push(...converted);
+    headingWritten ||= converted.some((n) => n.type === "heading");
   }
   return result;
+}
+
+function clampDepth(depth: number): 1 | 2 | 3 | 4 | 5 | 6 {
+  return Math.min(depth, 6) as 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+/**
+ * The heading depth at which the `<paragraphs>` among `nodes` are written as
+ * headings, or `undefined` to write them as directives.
+ *
+ * A heading reads back as a `<paragraphs>` in two places: one level down
+ * where the hierarchy has run out, and two levels down — skipping one — under
+ * any enclosing heading (`depth` 2 or more means there is one, at
+ * `depth - 1`). Either way it has no end, so it reads back the same only with
+ * nothing but other `<paragraphs>` after it, and with no other heading before
+ * it at this level, which would take it in instead. (That's what rules out a
+ * `<conclusion>`: it comes after its division's subdivisions.) A level's
+ * `<paragraphs>` are all headings or all directives, never a mix.
+ */
+function paragraphsHeadingDepth(
+  nodes: ElementContent[],
+  depth: number,
+  topLevel: TopLevelDivisionType,
+  afterHeading: boolean,
+): number | undefined {
+  if (afterHeading) return undefined;
+  const elements = nodes.filter((n): n is Element => n.type === "element");
+  const first = elements.findIndex((el) => el.name === "paragraphs");
+  if (first < 0) return undefined;
+  if (!elements.slice(first).every((el) => el.name === "paragraphs")) {
+    return undefined;
+  }
+  const headingBefore = elements
+    .slice(0, first)
+    .some(
+      (el) =>
+        DIVISION_TYPE_NAMES.has(el.name) || TRANSPARENT_TYPES.has(el.name),
+    );
+  if (headingBefore) return undefined;
+  if (divisionTypeAtRelativeDepth(topLevel, depth) === "paragraphs") {
+    return depth;
+  }
+  return depth >= 2 && depth + 1 <= 6 ? depth + 1 : undefined;
 }
 
 function flattenDivision(
