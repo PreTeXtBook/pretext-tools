@@ -38,7 +38,7 @@
     "vscode-languageserver-types": "^3.17.5"
   },
   "devDependencies": {
-    "@pretextbook/remark-pretext": "^0.5.0"
+    "@pretextbook/remark-pretext": "^0.6.0"
   },
   "publishConfig": {
     "access": "public"
