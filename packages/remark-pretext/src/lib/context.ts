@@ -46,6 +46,11 @@ export interface VisitContext {
    * so a depth-1 heading (`#`) resolves one level deeper (the first
    * subdivision) instead of the top-level division. */
   headingDepthOffset?: number;
+  /** Raw depth (number of `#`s) of the heading whose division encloses the
+   * nodes being converted — `0` when frontmatter `title` stands in for that
+   * heading, unset at the document's own top level. A heading at least two
+   * deeper than this skips a level and opens a `<paragraphs>`. */
+  parentHeadingDepth?: number;
 }
 
 export interface ConversionMessage {

@@ -611,6 +611,94 @@ describe("heading  section nesting", () => {
   });
 });
 
+describe("headings that skip a level become paragraphs", () => {
+  const xml = (md: string) => markdownToPretext(md);
+
+  it("#### under ## is a paragraphs", () => {
+    expect(xml("# Ch\n\n## Sec\n\n#### P\n\nText.\n")).toBe(
+      "<chapter><title>Ch</title><section><title>Sec</title>" +
+        "<paragraphs><title>P</title><p>Text.</p></paragraphs>" +
+        "</section></chapter>",
+    );
+  });
+
+  it("### under # is a paragraphs", () => {
+    expect(xml("# Ch\n\n### P\n\nText.\n")).toBe(
+      "<chapter><title>Ch</title>" +
+        "<paragraphs><title>P</title><p>Text.</p></paragraphs></chapter>",
+    );
+  });
+
+  it("keeps a heading's {#id} on the paragraphs", () => {
+    expect(xml("# Ch\n\n### P {#p-x}\n\nText.\n")).toBe(
+      '<chapter><title>Ch</title><paragraphs xml:id="p-x"><title>P</title>' +
+        "<p>Text.</p></paragraphs></chapter>",
+    );
+  });
+
+  it("leaves the text before it among the division's blocks, with no <introduction>", () => {
+    expect(xml("# Ch\n\nIntro.\n\n### P\n\nA.\n\n### Q\n\nB.\n")).toBe(
+      "<chapter><title>Ch</title><p>Intro.</p>" +
+        "<paragraphs><title>P</title><p>A.</p></paragraphs>" +
+        "<paragraphs><title>Q</title><p>B.</p></paragraphs></chapter>",
+    );
+  });
+
+  it("makes a heading below it a sibling, since a paragraphs can't nest", () => {
+    expect(xml("# Ch\n\n### P\n\nA.\n\n#### Q\n\nB.\n")).toBe(
+      "<chapter><title>Ch</title>" +
+        "<paragraphs><title>P</title><p>A.</p></paragraphs>" +
+        "<paragraphs><title>Q</title><p>B.</p></paragraphs></chapter>",
+    );
+  });
+
+  it("goes in the <introduction> when a real subdivision follows, like the directive", () => {
+    expect(xml("# Ch\n\nIntro.\n\n### P\n\nA.\n\n## Sec\n\nB.\n")).toBe(
+      "<chapter><title>Ch</title><introduction><p>Intro.</p>" +
+        "<paragraphs><title>P</title><p>A.</p></paragraphs></introduction>" +
+        "<section><title>Sec</title><p>B.</p></section></chapter>",
+    );
+  });
+
+  it("measures the skip from the nearest enclosing heading", () => {
+    expect(xml("# Ch\n\n## Sec\n\n### Sub\n\n##### P\n\nT.\n")).toBe(
+      "<chapter><title>Ch</title><section><title>Sec</title>" +
+        "<subsection><title>Sub</title>" +
+        "<paragraphs><title>P</title><p>T.</p></paragraphs>" +
+        "</subsection></section></chapter>",
+    );
+  });
+
+  it("treats a frontmatter title as the enclosing heading, so ## under it skips", () => {
+    expect(xml("---\ntitle: T\n---\n\n## P\n\nText.\n")).toBe(
+      "<chapter><title>T</title>" +
+        "<paragraphs><title>P</title><p>Text.</p></paragraphs></chapter>",
+    );
+  });
+
+  it("leaves a document's outermost headings to go by depth", () => {
+    expect(xml("### Deep\n\nText.\n")).toBe(
+      "<subsection><title>Deep</title><p>Text.</p></subsection>",
+    );
+    expect(xml("---\ndivision: slideshow\n---\n\n## Slide\n\nText.\n")).toBe(
+      "<slideshow><slide><title>Slide</title><p>Text.</p></slide></slideshow>",
+    );
+  });
+
+  it("also stops paragraphs nesting once the hierarchy runs out", () => {
+    expect(
+      xml(
+        "---\ndivision: subsection\n---\n\n# A\n\n## B\n\n### P\n\nx\n\n#### Q\n\ny\n",
+      ),
+    ).toBe(
+      "<subsection><title>A</title><subsubsection><title>B</title>" +
+        "<paragraphs><title>P</title><p>x</p></paragraphs>" +
+        "<paragraphs><title>Q</title><p>y</p></paragraphs>" +
+        "</subsubsection></subsection>",
+    );
+  });
+});
+
 describe("relative top-level division", () => {
   /** Helper: parse markdown with explicit remarkPretext options. */
   function parseWithOptions(md: string, options: RemarkPretextOptions): Root {

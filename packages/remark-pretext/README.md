@@ -154,9 +154,32 @@ A `<paragraphs>` division, titled "Part A".
 
 ### Paragraphs
 
-A heading becomes a `<paragraphs>` only once the hierarchy is used up. To put
-one higher up, as a titled group of blocks in a division that has no
-subdivisions, use the `paragraphs` directive:
+A heading becomes a `<paragraphs>` in two cases: once the hierarchy is used
+up, and whenever it skips a level below the heading enclosing it. `###`
+straight under `#`, or `####` under `##`, has no subdivision level to be, so
+it's a `<paragraphs>` in that division:
+
+```markdown
+# Limits
+
+## One-sided limits
+
+#### Notation
+
+A `<paragraphs>` inside the section, titled "Notation".
+```
+
+Under a frontmatter `title:`, the title counts as the enclosing heading, so
+`##` straight under it is a `<paragraphs>` too. A document's outermost
+headings have nothing enclosing them, so they always go by depth.
+
+A `<paragraphs>` holds only blocks: its text runs to the next heading of any
+depth, and a deeper heading after it becomes another `<paragraphs>` beside it.
+Text before it stays among the division's own blocks rather than going into an
+`<introduction>`, unless a real subdivision (`##` under `#`) follows later.
+
+To end a `<paragraphs>` and carry on with the division's own text, use the
+`paragraphs` directive instead:
 
 ```markdown
 ## Course Policies
@@ -175,8 +198,10 @@ doesn't change what deeper headings mean. It can't hold a heading itself, and
 it goes directly in a division: it can hold a `remark` or a `theorem`, but
 putting it inside one gets a warning.
 Converting back to Markdown (`@pretextbook/ptxast-util-to-mdast`) writes a
-`<paragraphs>` as a heading only where that heading would read back the same,
-and as this directive everywhere else.
+`<paragraphs>` as a heading where that heading would read back the same: a
+heading that skips a level (or one level down, where the hierarchy has run
+out), when nothing but other `<paragraphs>` follows it in its division. It
+writes all of a division's `<paragraphs>` as this directive otherwise.
 
 ### Attributes from frontmatter
 

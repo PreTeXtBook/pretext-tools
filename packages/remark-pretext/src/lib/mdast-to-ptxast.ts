@@ -65,6 +65,8 @@ import { getDirectiveSpec, DIRECTIVE_MAP } from "./directive-map.js";
 import { buildDirectiveWithSpec } from "./directive-factory.js";
 import type { VisitContext, ConversionMessage } from "./context.js";
 import type {
+  DivisionType,
+  ExtraDivisionType,
   RootDivisionType,
   TopLevelDivisionType,
 } from "@pretextbook/ptxast";
@@ -299,7 +301,8 @@ export function mdastToPtxastWithDiagnostics(
   // document is a single top-level division whose title comes from
   // `topLevelTitle` rather than from a heading. Depth-1 headings (`#`) start
   // its first subdivision instead, so every heading depth resolves one level
-  // deeper than usual (`headingDepthOffset`).
+  // deeper than usual (`headingDepthOffset`). The title stands in for a
+  // depth-0 heading, so `##` straight under it skips a level.
   if (ctx.topLevelTitle) {
     const attrs = takeTopLevelAttributes(ctx);
     const titleEl = buildTopLevelTitle(ctx.topLevelTitle, ctx);
@@ -307,6 +310,7 @@ export function mdastToPtxastWithDiagnostics(
       ...ctx,
       depth: ctx.depth + 1,
       headingDepthOffset: (ctx.headingDepthOffset ?? 0) + 1,
+      parentHeadingDepth: 0,
     };
     const { introduction, rest } = splitDivisionIntroduction(nodes, childCtx);
     const innerChildren = nestListsInParagraphs(
@@ -407,8 +411,14 @@ function nestSlidesAtBreaks(
 }
 
 /**
- * Partition a flat list of mdast nodes by headings at the minimum heading depth
- * present, recursively nesting deeper headings inside each section.
+ * Partition a flat list of mdast nodes into divisions, recursively nesting
+ * deeper headings inside each one.
+ *
+ * Subdivisions split at the shallowest heading that opens a real division.
+ * A heading that opens a `<paragraphs>` (see `resolveDivisionType`) takes no
+ * part in that: a `<paragraphs>` holds only blocks, so its body runs just to
+ * the next heading of any depth, and a deeper heading after it becomes a
+ * sibling `<paragraphs>` rather than nesting inside it.
  * @param wrapOrphanedLists If true, wrap orphaned lists in <p> elements (for division content)
  */
 function nestSections(
@@ -416,51 +426,99 @@ function nestSections(
   ctx: VisitContext,
   wrapOrphanedLists = false,
 ): Element[] {
+  let hasHeading = false;
   let minDepth = 7;
   for (const node of nodes) {
-    if (node.type === "heading")
+    if (node.type !== "heading") continue;
+    hasHeading = true;
+    if (!opensParagraphs(node, ctx))
       minDepth = Math.min(minDepth, (node as Heading).depth);
   }
-  if (minDepth === 7) {
+  if (!hasHeading) {
     return convertBlockSequence(nodes, ctx, wrapOrphanedLists);
   }
 
   const result: Element[] = [];
-  let currentHeading: Heading | null = null;
-  let preHeadingNodes: Array<BlockContent | DefinitionContent> = [];
-  let currentBody: Array<BlockContent | DefinitionContent> = [];
+  let loose: Array<BlockContent | DefinitionContent> = [];
+  let current: {
+    heading: Heading;
+    body: Array<BlockContent | DefinitionContent>;
+    isParagraphs: boolean;
+  } | null = null;
 
-  const flushSection = () => {
-    if (!currentHeading) return;
-    result.push(buildDivision(currentHeading, currentBody, ctx));
-    currentHeading = null;
-    currentBody = [];
+  // Nodes outside any division at this level are flushed before the next
+  // division opens (and at the end), which keeps document order.
+  const flushLoose = () => {
+    if (loose.length === 0) return;
+    result.push(...convertBlockSequence(loose, ctx, wrapOrphanedLists));
+    loose = [];
+  };
+  const closeCurrent = () => {
+    if (!current) return;
+    result.push(buildDivision(current.heading, current.body, ctx));
+    current = null;
   };
 
   for (const node of nodes) {
-    if (node.type === "heading" && (node as Heading).depth === minDepth) {
-      if (!currentHeading && preHeadingNodes.length > 0) {
-        result.push(
-          ...convertBlockSequence(preHeadingNodes, ctx, wrapOrphanedLists),
-        );
-        preHeadingNodes = [];
+    if (node.type === "heading") {
+      const heading = node as Heading;
+      const isParagraphs = opensParagraphs(heading, ctx);
+      // A deeper heading inside an open subdivision is that subdivision's
+      // own content, resolved again against its heading.
+      const belongsToCurrent =
+        current !== null &&
+        !current.isParagraphs &&
+        heading.depth > current.heading.depth;
+      if ((isParagraphs || heading.depth === minDepth) && !belongsToCurrent) {
+        closeCurrent();
+        flushLoose();
+        current = { heading, body: [], isParagraphs };
+        continue;
       }
-      flushSection();
-      currentHeading = node as Heading;
-      currentBody = [];
-    } else if (currentHeading) {
-      currentBody.push(node);
-    } else {
-      preHeadingNodes.push(node);
+      // A `<paragraphs>` can't hold a heading.
+      if (current?.isParagraphs) closeCurrent();
     }
+    if (current) current.body.push(node);
+    else loose.push(node);
   }
-  if (!currentHeading && preHeadingNodes.length > 0) {
-    result.push(
-      ...convertBlockSequence(preHeadingNodes, ctx, wrapOrphanedLists),
-    );
-  }
-  flushSection();
+  closeCurrent();
+  flushLoose();
   return result;
+}
+
+/**
+ * The division a heading opens. That's normally fixed by its depth — relative
+ * to `topLevelDivision`, or inside a document root by that root's own
+ * hierarchy — but a heading that skips a level below the heading enclosing it
+ * (`###` straight under `#`) has no subdivision level to be, and opens a
+ * `<paragraphs>` instead. A document's outermost headings have no enclosing
+ * heading, so they always go by depth.
+ */
+function resolveDivisionType(
+  heading: Heading,
+  ctx: VisitContext,
+): DivisionType | ExtraDivisionType {
+  if (
+    ctx.parentHeadingDepth !== undefined &&
+    heading.depth >= ctx.parentHeadingDepth + 2
+  ) {
+    return "paragraphs";
+  }
+  const effectiveDepth = heading.depth + (ctx.headingDepthOffset ?? 0);
+  return ctx.documentRoot
+    ? divisionTypeAtRootDepth(ctx.documentRoot, effectiveDepth)
+    : divisionTypeAtRelativeDepth(ctx.topLevelDivision, effectiveDepth);
+}
+
+/** True for a heading that opens a `<paragraphs>` (see `resolveDivisionType`). */
+function opensParagraphs(
+  node: BlockContent | DefinitionContent,
+  ctx: VisitContext,
+): boolean {
+  return (
+    node.type === "heading" &&
+    resolveDivisionType(node as Heading, ctx) === "paragraphs"
+  );
 }
 
 function convertBlockSequence(
@@ -531,17 +589,24 @@ function buildDivision(
   body: Array<BlockContent | DefinitionContent>,
   ctx: VisitContext,
 ): Element {
-  // Inside a document root, headings follow that root's hierarchy
-  // (`slideshow` in particular nests `section` → `slide`, not
-  // `section` → `subsection`); otherwise use the relative hierarchy anchored
-  // at `topLevelDivision`.
-  const effectiveDepth = heading.depth + (ctx.headingDepthOffset ?? 0);
-  const divType = ctx.documentRoot
-    ? divisionTypeAtRootDepth(ctx.documentRoot, effectiveDepth)
-    : divisionTypeAtRelativeDepth(ctx.topLevelDivision, effectiveDepth);
+  const divType = resolveDivisionType(heading, ctx);
   const titleEl = el("title", convertInlineNodes(heading.children, ctx));
   const attrs = getDivisionAttrs(heading, ctx);
-  const childCtx = { ...ctx, depth: ctx.depth + 1 };
+  const childCtx: VisitContext = {
+    ...ctx,
+    depth: ctx.depth + 1,
+    parentHeadingDepth: heading.depth,
+  };
+
+  // A <paragraphs> holds only blocks (`nestSections` ends its body at the
+  // next heading), so there's no subdivision to split an introduction off for.
+  if (divType === "paragraphs") {
+    return el(
+      divType,
+      [titleEl, ...convertBlockSequence(body, childCtx, true)],
+      attrs,
+    );
+  }
 
   // Content between the title and the first subdivision (a deeper heading, or
   // a division-typed leaf directive like `::subsection{ref="x"}`) has no
@@ -574,10 +639,14 @@ function isDivisionLeafDirective(
 }
 
 /**
- * Split a division's body at the first subdivision boundary (a heading, or a
- * division-typed leaf directive). Content before that boundary is wrapped in
- * an <introduction>; content from the boundary onward is returned unchanged
- * for normal section nesting.
+ * Split a division's body at the first subdivision boundary (a heading that
+ * opens a real division, or a division-typed leaf directive). Content before
+ * that boundary is wrapped in an <introduction>; content from the boundary
+ * onward is returned unchanged for normal section nesting.
+ *
+ * A heading that opens a `<paragraphs>` isn't a boundary: like the
+ * `:::paragraphs` directive, it sits among the division's blocks, and lands in
+ * the introduction only when a real subdivision follows.
  */
 function splitDivisionIntroduction(
   body: Array<BlockContent | DefinitionContent>,
@@ -587,7 +656,9 @@ function splitDivisionIntroduction(
   rest: Array<BlockContent | DefinitionContent>;
 } {
   const boundary = body.findIndex(
-    (node) => node.type === "heading" || isDivisionLeafDirective(node),
+    (node) =>
+      (node.type === "heading" && !opensParagraphs(node, ctx)) ||
+      isDivisionLeafDirective(node),
   );
   if (boundary <= 0) {
     return { introduction: null, rest: body };
@@ -595,7 +666,7 @@ function splitDivisionIntroduction(
 
   const introContent = body.slice(0, boundary);
   const rest = body.slice(boundary);
-  const introChildren = convertBlockSequence(introContent, ctx, true);
+  const introChildren = nestSections(introContent, ctx, true);
   const introduction =
     introChildren.length > 0 ? el("introduction", introChildren) : null;
   return { introduction, rest };
