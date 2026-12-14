@@ -1,5 +1,11 @@
 # @pretextbook/visual-editor
 
+## 0.1.7
+
+### Patch Changes
+
+- f486d29: Update KaTeX to 0.19. Math renders the same; KaTeX now reports characters missing from its fonts through its `strict` setting, so they can show up as console warnings.
+
 ## 0.1.6
 
 ### Patch Changes
