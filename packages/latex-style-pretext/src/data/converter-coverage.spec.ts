@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
-import snapshot from "./converter-support.json";
+import support from "./converter-support.json";
 import { ENVIRONMENTS } from "./environments";
 import { MACROS } from "./macros";
 import { PLUS_TYPES } from "./plus";
+
+/**
+ * The snapshot as the lookup tables it is, from name to argument signature.
+ * Inferred from the JSON, each table would take only the names it holds
+ * today, and these tests look names up by string.
+ */
+const snapshot: {
+  environments: Record<string, string>;
+  macros: Record<string, string>;
+  plusTypes: string[];
+  probedMacros: string[];
+  probedEnvironments: string[];
+} = support;
 
 // The inverse of `converter-drift.spec.ts`.
 //

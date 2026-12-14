@@ -2211,3 +2211,111 @@ describe("paragraphs directive", () => {
     ]);
   });
 });
+
+describe("objectives and outcomes", () => {
+  const xml = (md: string) => markdownToPretext(md);
+  const diagnostics = (md: string) => {
+    const { tree, source } = parseMarkdown(md);
+    return mdastToPtxastWithDiagnostics(tree, source).messages.map(
+      (message) => message.category,
+    );
+  };
+
+  it.each(["objectives", "outcomes"])(
+    "splits a %s around its list, which stays out of any <p>",
+    (name) => {
+      expect(
+        xml(
+          `:::${name}[Goals]{#g}\nBy the end you will:\n\n` +
+            "1. Know sets\n2. Know maps\n\nGood luck.\n:::\n",
+        ),
+      ).toBe(
+        `<${name} xml:id="g"><title>Goals</title>` +
+          "<introduction><p>By the end you will:</p></introduction>" +
+          "<ol><li><p>Know sets</p></li><li><p>Know maps</p></li></ol>" +
+          `<conclusion><p>Good luck.</p></conclusion></${name}>`,
+      );
+    },
+  );
+
+  it("adds no introduction or conclusion for a list alone", () => {
+    expect(xml(":::outcomes\n- a\n- b\n:::\n")).toBe(
+      "<outcomes><ul><li><p>a</p></li><li><p>b</p></li></ul></outcomes>",
+    );
+  });
+
+  it("takes a description list as the list, and puts a later list in a paragraph", () => {
+    expect(
+      xml(
+        ":::objectives\nTerms:\n\n:::dl{width=narrow}\nA\n: one\n:::\n\n" +
+          "After.\n\n- extra\n:::\n",
+      ),
+    ).toBe(
+      "<objectives><introduction><p>Terms:</p></introduction>" +
+        '<dl width="narrow"><li><title>A</title><p>one</p></li></dl>' +
+        "<conclusion><p>After.<ul><li><p>extra</p></li></ul></p></conclusion>" +
+        "</objectives>",
+    );
+  });
+
+  it("supports the indented Objectives: form", () => {
+    expect(xml("Objectives[Goals]:\n    Intro.\n\n    - a\n")).toBe(
+      "<objectives><title>Goals</title>" +
+        "<introduction><p>Intro.</p></introduction>" +
+        "<ul><li><p>a</p></li></ul></objectives>",
+    );
+  });
+
+  it("keeps the text of one without a list as its introduction, and warns", () => {
+    const md = ":::objectives\nNo list here.\n:::\n";
+    expect(xml(md)).toBe(
+      "<objectives><introduction><p>No list here.</p></introduction>" +
+        "</objectives>",
+    );
+    expect(diagnostics(md)).toEqual(["goal-without-list"]);
+  });
+
+  it("doesn't warn about one with a list", () => {
+    expect(diagnostics(":::objectives\n- a\n:::\n")).toEqual([]);
+  });
+
+  describe("in a division with subdivisions", () => {
+    // <objectives> is the introduction's sibling there, never its child.
+    const OBJ = ":::objectives\n- a\n:::\n\n";
+    const OBJ_XML = "<objectives><ul><li><p>a</p></li></ul></objectives>";
+    const SEC_MD = "## Sec\n\nBody.\n";
+    const SEC_XML = "<section><title>Sec</title><p>Body.</p></section>";
+    const chapter = (front: string) =>
+      `<chapter><title>Ch</title>${front}${SEC_XML}</chapter>`;
+
+    it("puts objectives that text leads up to after the introduction", () => {
+      expect(xml(`# Ch\n\nIntro.\n\n${OBJ}${SEC_MD}`)).toBe(
+        chapter(`<introduction><p>Intro.</p></introduction>${OBJ_XML}`),
+      );
+    });
+
+    it("puts objectives that open the division before the introduction", () => {
+      expect(xml(`# Ch\n\n${OBJ}Intro.\n\n${SEC_MD}`)).toBe(
+        chapter(`${OBJ_XML}<introduction><p>Intro.</p></introduction>`),
+      );
+    });
+
+    it("lifts objectives among the text out, before the introduction", () => {
+      expect(xml(`# Ch\n\nIntro.\n\n${OBJ}More.\n\n${SEC_MD}`)).toBe(
+        chapter(
+          `${OBJ_XML}<introduction><p>Intro.</p><p>More.</p></introduction>`,
+        ),
+      );
+    });
+
+    it("adds no introduction for objectives alone", () => {
+      expect(xml(`# Ch\n\n${OBJ}${SEC_MD}`)).toBe(chapter(OBJ_XML));
+    });
+
+    it("places the indented Objectives: form the same way", () => {
+      expect(xml(`# Ch\n\nIntro.\n\nObjectives:\n    - a\n\n${SEC_MD}`)).toBe(
+        chapter(`<introduction><p>Intro.</p></introduction>${OBJ_XML}`),
+      );
+    });
+  });
+});

@@ -54,16 +54,16 @@
     "@vitejs/plugin-react": "^5.1.4",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
-    "@vscode/test-cli": "^0.0.11",
-    "@vscode/test-electron": "^2.5.2",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^3.7.1",
     "ajv": "^8.18.0",
     "conventional-changelog-conventionalcommits": "^9.3.0",
     "esbuild": "^0.28.1",
     "eslint": "^10.0.3",
-    "jsdom": "^28.1.0",
+    "jsdom": "^31.3.0",
     "jsonc-eslint-parser": "^3.1.0",
-    "mocha": "^11.3.0",
+    "mocha": "^12.0.3",
     "npm-run-all": "^4.1.5",
     "ovsx": "^0.10.9",
     "remark-directive": "^4.0.0",
@@ -86,7 +86,7 @@
     "esbuild-node-externals": "^1.20.1",
     "frankenmarkup": "github:davidfarmer/FrankenMarkUp",
     "fs.promises.exists": "^1.1.4",
-    "glob": "^14.0.6",
+    "glob": "^15.0.3",
     "md2ptx": "github:skiadas/md2ptx",
     "mdast-util-from-markdown": "^2.0.3",
     "prettier": "~3.8.1",
@@ -112,10 +112,11 @@
     "tabWidth": 2
   },
   "allowScripts": {
-    "@vscode/vsce-sign@2.0.9": true,
-    "@parcel/watcher@2.5.6": true,
-    "core-js-pure@3.49.0": true,
-    "esbuild@0.28.1": true,
-    "keytar@7.9.0": true
+    "keytar@7.9.0": true,
+    "esbuild@0.28.2": true,
+    "@vscode/vsce-sign@2.1.1": true,
+    "@parcel/watcher@2.6.0": true,
+    "core-js-pure@3.51.0": true,
+    "@playwright/browser-chromium@1.66.0": true
   }
 }

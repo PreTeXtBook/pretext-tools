@@ -1,5 +1,6 @@
 // Build all parts of the plugin
 import esbuild from "esbuild";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 const watch = process.argv.includes("--watch");
@@ -87,6 +88,35 @@ const buildOptionsWeb = {
   plugins: [esbuildProblemMatcherPlugin],
 };
 
+// mocha's browser build (`mocha/mocha.js`) is a UMD script, but mocha 12's
+// package.json says `"type": "module"`, so esbuild would bundle it as an ES
+// module, which has no `module` of its own. The UMD header's `module` would
+// then be this CommonJS bundle's: mocha would replace the test entry's exports
+// with itself, and VS Code would call mocha's own `run()` instead of ours (and
+// fail on its HTML reporter's `document`). Loaded from a namespace of its own,
+// the file is judged by its content instead, which is CommonJS, and gets its
+// own `module`; it still sets the `mocha` global the entry uses.
+const mochaUmdPlugin = {
+  name: "mocha-umd",
+  setup(build) {
+    build.onResolve({ filter: /^mocha\/mocha(\.js)?$/ }, async (args) => {
+      if (args.pluginData?.mochaUmd) return undefined;
+      const resolved = await build.resolve(args.path, {
+        kind: args.kind,
+        resolveDir: args.resolveDir,
+        pluginData: { mochaUmd: true },
+      });
+      if (resolved.errors.length > 0) return { errors: resolved.errors };
+      return { path: resolved.path, namespace: "mocha-umd" };
+    });
+    build.onLoad({ filter: /.*/, namespace: "mocha-umd" }, async (args) => ({
+      contents: await readFile(args.path, "utf8"),
+      loader: "js",
+      resolveDir: path.dirname(args.path),
+    }));
+  },
+};
+
 // Browser smoke tests, run in the same Web Worker host by `@vscode/test-web`
 // (`npm run test:web`). Not shipped: out/test-web is in .vscodeignore.
 const buildOptionsWebTests = {
@@ -97,7 +127,7 @@ const buildOptionsWebTests = {
   sourcesContent: false,
   ...webResolve,
   outfile: "../../dist/vscode-extension/out/test-web/index.js",
-  plugins: [esbuildProblemMatcherPlugin],
+  plugins: [mochaUmdPlugin, esbuildProblemMatcherPlugin],
 };
 
 // The language server for the web host: same source, bundled to run in a Web

@@ -115,6 +115,12 @@ export function buildDirectiveWithSpec(
     result.push(titleEl);
   }
 
+  // GoalLike elements have a fixed shape of their own, built around a list
+  if (spec.category === "goal-like") {
+    handleGoalLikeContent(result, spec, children, ctx, convertBlock);
+    return el(spec.type, result, attrs);
+  }
+
   // Rule 2: Handle nested tasks (if spec supports them)
   if (spec.hasNestedTasks) {
     // Find first task node
@@ -221,6 +227,78 @@ export function buildDirectiveWithSpec(
   }
 
   return el(spec.type, result, attrs);
+}
+
+const GOAL_LIST_NAMES = new Set(["ol", "ul", "dl"]);
+
+/**
+ * Wrap the blocks on one side of a goal-like list in `<introduction>` or
+ * `<conclusion>`. Both are `oneOrMore BlockText` in the schema, so an empty
+ * side produces no element at all. A list here (a second one, after the goal
+ * list) goes inside a paragraph, like any other list in running text.
+ */
+function pushGoalPart(
+  result: Element[],
+  name: "introduction" | "conclusion",
+  blocks: Element[],
+): void {
+  const children = nestListsInParagraphs(blocks);
+  if (children.length > 0) result.push(el(name, children));
+}
+
+/**
+ * Fill a PreTeXt GoalLike element (`<objectives>`/`<outcomes>`), whose content
+ * model is
+ *
+ *     title?, introduction?, (ol | ul | dl), conclusion?
+ *
+ * The list is a direct child, not inside the `<p>` that `nestListsInParagraphs`
+ * would otherwise put it in, so the body is split at its first list: blocks
+ * before it become the `<introduction>`, blocks after it the `<conclusion>`.
+ * Every Markdown list form (`-`/`1.` lists, a definition list, `:::dl`) is
+ * already an `<ol>`/`<ul>`/`<dl>` once converted, so the split happens there.
+ *
+ * With no list at all no valid structure exists. Rather than invent a list
+ * from the author's prose, the body becomes the `<introduction>` and a warning
+ * asks for the list. (This mirrors the LaTeX converter's `goalLikeFactory`.)
+ */
+function handleGoalLikeContent(
+  result: Element[],
+  spec: DirectiveSpec,
+  children: Array<BlockContent | DefinitionContent>,
+  ctx: VisitContext,
+  convertBlock: (
+    child: BlockContent | DefinitionContent,
+    ctx: VisitContext,
+  ) => Element | null,
+): void {
+  const blocks = children
+    .map((child) => convertBlock(child, ctx))
+    .filter((n): n is Element => n !== null);
+  const listIndex = blocks.findIndex((block) =>
+    GOAL_LIST_NAMES.has(block.name),
+  );
+
+  if (listIndex === -1) {
+    // The directive itself is the innermost ancestor (see the child context
+    // that `convertContainerDirective` builds).
+    const directive = ctx.ancestors[ctx.ancestors.length - 1] as
+      | ContainerDirective
+      | undefined;
+    const messages = ctx.messages ?? (ctx.messages = []);
+    messages.push({
+      type: "warning",
+      reason: `${spec.type} has no list, which PreTeXt's <${spec.type}> requires; its content was put in an <introduction>.`,
+      category: "goal-without-list",
+      position: directive?.position?.start,
+    });
+    pushGoalPart(result, "introduction", blocks);
+    return;
+  }
+
+  pushGoalPart(result, "introduction", blocks.slice(0, listIndex));
+  result.push(blocks[listIndex]);
+  pushGoalPart(result, "conclusion", blocks.slice(listIndex + 1));
 }
 
 /**

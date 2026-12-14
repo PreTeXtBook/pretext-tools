@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { CompletionItemKind } from "vscode-languageserver-types";
+import {
+  CompletionItemKind,
+  TextEdit,
+  type CompletionItem,
+  type Range,
+} from "vscode-languageserver-types";
 import { getPretextCompletions } from "./get-completions";
 import type { CompletionSchema } from "./types";
 
 const text = "<book>\n <";
 const position = { line: 1, character: 2 };
+
+/** The range an item edits, which it gives as a plain `TextEdit`. */
+function editRange(item: CompletionItem | undefined): Range {
+  const edit = item?.textEdit;
+  if (!edit || !TextEdit.is(edit)) {
+    throw new Error(`${item?.label ?? "no item"}: expected a TextEdit`);
+  }
+  return edit.range;
+}
 
 describe("getPretextCompletions schema fallback", () => {
   it("uses bundled default dev schema when schema is omitted", async () => {
@@ -178,7 +192,7 @@ describe("getPretextCompletions at the document root", () => {
       (item) => item.label === "<!ptx-article",
     );
     // The edit replaces the `<` so the template is not left with two.
-    expect(article?.textEdit?.range).toEqual({
+    expect(editRange(article)).toEqual({
       start: { line: 2, character: 0 },
       end: { line: 2, character: 1 },
     });
@@ -208,7 +222,7 @@ describe("getPretextCompletions at the document root", () => {
     expect(found).toContain("<!ptx-article");
     expect(found?.every((label) => label.startsWith("<!ptx-"))).toBe(true);
     expect(
-      items?.find((item) => item.label === "<!ptx-article")?.textEdit?.range,
+      editRange(items?.find((item) => item.label === "<!ptx-article")),
     ).toEqual({
       start: { line: 0, character: 0 },
       end: { line: 0, character: 9 },

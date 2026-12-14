@@ -215,6 +215,10 @@ export function wireDiagnostics(
 type LspCompletionItem = ReturnType<
   typeof pretextMarkdownLanguage.getCompletions
 >[number];
+type LspRange = Extract<
+  NonNullable<LspCompletionItem["textEdit"]>,
+  { range: unknown }
+>["range"];
 type LspDiagnostic = Awaited<
   ReturnType<typeof pretextMarkdownLanguage.getDiagnostics>
 >[number];
@@ -224,16 +228,21 @@ function toMonacoCompletion(
   item: LspCompletionItem,
 ): MonacoNS.languages.CompletionItem {
   const edit = item.textEdit!;
-  const r = edit.range;
-  const range = new monaco.Range(
-    r.start.line + 1,
-    r.start.character + 1,
-    r.end.line + 1,
-    r.end.character + 1,
-  );
+  const toRange = (r: LspRange) =>
+    new monaco.Range(
+      r.start.line + 1,
+      r.start.character + 1,
+      r.end.line + 1,
+      r.end.character + 1,
+    );
+  // A plain TextEdit has one range; an InsertReplaceEdit has Monaco's two.
+  const range =
+    "range" in edit
+      ? toRange(edit.range)
+      : { insert: toRange(edit.insert), replace: toRange(edit.replace) };
   const isSnippet = item.insertTextFormat === 2; // InsertTextFormat.Snippet
   return {
-    label: typeof item.label === "string" ? item.label : item.label.label,
+    label: item.label,
     kind: mapCompletionKind(monaco, item.kind),
     insertText: edit.newText,
     insertTextRules: isSnippet

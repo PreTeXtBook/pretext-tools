@@ -37,7 +37,8 @@ export type DirectiveCategory =
   | "solution-like"
   | "figure-like"
   | "division-like"
-  | "list-like";
+  | "list-like"
+  | "goal-like";
 
 /**
  * Curated specification for a container directive. The direct analogue of the

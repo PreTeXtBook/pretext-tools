@@ -103,7 +103,8 @@ type DirectiveCategory =
   | "proof-like" // no statement wrapper
   | "solution-like" // no statement wrapper
   | "figure-like" // no statement wrapper
-  | "division-like"; // no statement wrapper; holds blocks, never held by one
+  | "division-like" // no statement wrapper; holds blocks, never held by one
+  | "goal-like"; // introduction?, list, conclusion?; the wrappers are unwrapped
 
 interface DirectiveMeta {
   name: string;
@@ -158,10 +159,19 @@ const TYPE_TO_DIRECTIVE = new Map<string, DirectiveMeta>([
   ["table", { name: "table", category: "figure-like" }],
   // a `<paragraphs>` that a heading can't stand for; see `flattenChildren`
   ["paragraphs", PARAGRAPHS_DIRECTIVE],
+  // goal-like
+  ["objectives", { name: "objectives", category: "goal-like" }],
+  ["outcomes", { name: "outcomes", category: "goal-like" }],
 ]);
 
 // theorem-like and definition-like wrap body in <statement>
 const HAS_STATEMENT_WRAPPER = new Set(["theorem-like", "definition-like"]);
+
+// A goal-like element's prose sits in <introduction>/<conclusion> around its
+// list. Markdown needs no wrapper for either: `remark-pretext` puts the blocks
+// before the first list back in an introduction and those after it in a
+// conclusion.
+const GOAL_PART_WRAPPERS = new Set(["introduction", "conclusion"]);
 
 // ---------------------------------------------------------------------------
 // Public entry point
@@ -754,7 +764,14 @@ function convertDirective(
       if (child.type !== "element") continue;
       const childEl = child as Element;
       if (childEl.name === "title") continue;
-      directiveChildren.push(...convertBlocks(childEl));
+      if (
+        meta.category === "goal-like" &&
+        GOAL_PART_WRAPPERS.has(childEl.name)
+      ) {
+        directiveChildren.push(...convertBlockChildren(childEl.children));
+      } else {
+        directiveChildren.push(...convertBlocks(childEl));
+      }
     }
   }
 
