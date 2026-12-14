@@ -258,7 +258,7 @@ export function mdastToPtxastWithDiagnostics(
     // (the root's own <title>, if any, isn't a division boundary), so it's
     // wrapped in an <introduction>, same as every other division-building
     // path.
-    const { introduction, rest } = splitDivisionIntroduction(nodes, ctx);
+    const { front, rest } = splitDivisionIntroduction(nodes, ctx);
     // A slideshow written with explicit `---` breaks is split on those instead
     // of on heading depth; a deck without any keeps the heading hierarchy
     // (`#` → section, `##` → slide). See `nestSlidesAtBreaks`.
@@ -266,11 +266,7 @@ export function mdastToPtxastWithDiagnostics(
       ctx.documentRoot === "slideshow" && hasThematicBreak(rest)
         ? nestSlidesAtBreaks(rest, ctx)
         : nestSections(rest, ctx);
-    const children = [
-      ...(titleEl ? [titleEl] : []),
-      ...(introduction ? [introduction] : []),
-      ...bodyChildren,
-    ];
+    const children = [...(titleEl ? [titleEl] : []), ...front, ...bodyChildren];
     const wrapper = el(ctx.documentRoot, children, attrs);
     return {
       tree: { type: "root", children: [wrapper] as Root["children"] },
@@ -312,13 +308,11 @@ export function mdastToPtxastWithDiagnostics(
       headingDepthOffset: (ctx.headingDepthOffset ?? 0) + 1,
       parentHeadingDepth: 0,
     };
-    const { introduction, rest } = splitDivisionIntroduction(nodes, childCtx);
+    const { front, rest } = splitDivisionIntroduction(nodes, childCtx);
     const innerChildren = nestListsInParagraphs(
       nestSections(rest, childCtx, true),
     );
-    const children = introduction
-      ? [titleEl, introduction, ...innerChildren]
-      : [titleEl, ...innerChildren];
+    const children = [titleEl, ...front, ...innerChildren];
     const wrapper = el(ctx.topLevelDivision, children, attrs);
     return {
       tree: { type: "root", children: [wrapper] as Root["children"] },
@@ -330,9 +324,9 @@ export function mdastToPtxastWithDiagnostics(
   // sibling top-level divisions directly. Content before the first one has
   // no division of its own, so — just like content before a subdivision
   // inside a division (`buildDivision`) — it's wrapped in an <introduction>.
-  const { introduction, rest } = splitDivisionIntroduction(nodes, ctx);
+  const { front, rest } = splitDivisionIntroduction(nodes, ctx);
   const children = nestSections(rest, ctx);
-  const allChildren = introduction ? [introduction, ...children] : children;
+  const allChildren = [...front, ...children];
   return {
     tree: { type: "root", children: allChildren as Root["children"] },
     messages,
@@ -612,7 +606,7 @@ function buildDivision(
   // a division-typed leaf directive like `::subsection{ref="x"}`) has no
   // division of its own to live in, so the schema requires it inside an
   // <introduction>.
-  const { introduction, rest } = splitDivisionIntroduction(body, childCtx);
+  const { front, rest } = splitDivisionIntroduction(body, childCtx);
 
   // Inside divisions, orphaned lists need wrapping (wrapOrphanedLists=true)
   const innerChildren = nestSections(rest, childCtx, true);
@@ -620,9 +614,7 @@ function buildDivision(
   // Also wrap orphaned lists that directly follow the title
   const wrappedChildren = nestListsInParagraphs(innerChildren);
 
-  const children = introduction
-    ? [titleEl, introduction, ...wrappedChildren]
-    : [titleEl, ...wrappedChildren];
+  const children = [titleEl, ...front, ...wrappedChildren];
 
   return el(divType, children, attrs);
 }
@@ -647,12 +639,16 @@ function isDivisionLeafDirective(
  * A heading that opens a `<paragraphs>` isn't a boundary: like the
  * `:::paragraphs` directive, it sits among the division's blocks, and lands in
  * the introduction only when a real subdivision follows.
+ *
+ * `front` is what goes between the division's title and its first
+ * subdivision: the `<introduction>`, with any `:::objectives` that
+ * `placeObjectives` lifts out of it on either side.
  */
 function splitDivisionIntroduction(
   body: Array<BlockContent | DefinitionContent>,
   ctx: VisitContext,
 ): {
-  introduction: Element | null;
+  front: Element[];
   rest: Array<BlockContent | DefinitionContent>;
 } {
   const boundary = body.findIndex(
@@ -661,15 +657,64 @@ function splitDivisionIntroduction(
       isDivisionLeafDirective(node),
   );
   if (boundary <= 0) {
-    return { introduction: null, rest: body };
+    return { front: [], rest: body };
   }
 
-  const introContent = body.slice(0, boundary);
   const rest = body.slice(boundary);
-  const introChildren = nestSections(introContent, ctx, true);
-  const introduction =
-    introChildren.length > 0 ? el("introduction", introChildren) : null;
-  return { introduction, rest };
+  const { before, intro, after } = placeObjectives(body.slice(0, boundary));
+  const introChildren = nestSections(intro, ctx, true);
+  const front = [
+    ...nestSections(before, ctx, true),
+    ...(introChildren.length > 0 ? [el("introduction", introChildren)] : []),
+    ...nestSections(after, ctx, true),
+  ];
+  return { front, rest };
+}
+
+/** True for a `:::objectives` directive (or its indented `Objectives:` form). */
+function isObjectivesDirective(
+  node: BlockContent | DefinitionContent,
+): boolean {
+  return (
+    node.type === "containerDirective" &&
+    (node as ContainerDirective).name.toLowerCase() === "objectives"
+  );
+}
+
+/**
+ * Decide where the `:::objectives` among a division's opening blocks (those
+ * before its first subdivision) go. Those blocks become the division's
+ * `<introduction>`, but `<objectives>` can't go inside one: in a division with
+ * subdivisions the schema has
+ *
+ *     title, (objectives? & introduction?), subdivisions…, (outcomes? & conclusion?)
+ *
+ * so an `<objectives>` is the introduction's *sibling*, and the `&` (interleave)
+ * lets it come either before or after the introduction. Return the blocks to
+ * emit before the `<introduction>` (`before`), the blocks that make it up
+ * (`intro`), and the blocks to emit after it (`after`), each in source order.
+ *
+ * The first `:::objectives` is lifted out. When text leads up to it and it
+ * comes right before the first subdivision, it follows the introduction, as
+ * the author wrote it; anywhere else (first, or among the text) it comes
+ * before the introduction. A division has at most one `<objectives>`, so any
+ * further one stays in `intro`, where schema validation flags it.
+ */
+function placeObjectives(blocks: Array<BlockContent | DefinitionContent>): {
+  before: Array<BlockContent | DefinitionContent>;
+  intro: Array<BlockContent | DefinitionContent>;
+  after: Array<BlockContent | DefinitionContent>;
+} {
+  const at = blocks.findIndex(isObjectivesDirective);
+  if (at < 0) {
+    return { before: [], intro: blocks, after: [] };
+  }
+  const objectives = [blocks[at]];
+  const intro = [...blocks.slice(0, at), ...blocks.slice(at + 1)];
+  const textLeadsUp = at > 0 && at === blocks.length - 1;
+  return textLeadsUp
+    ? { before: [], intro, after: objectives }
+    : { before: objectives, intro, after: [] };
 }
 
 function getHeadingAttrs(heading: {

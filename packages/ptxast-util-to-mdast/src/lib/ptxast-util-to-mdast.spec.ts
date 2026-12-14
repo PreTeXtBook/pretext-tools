@@ -1013,3 +1013,49 @@ describe("paragraphs", () => {
     expect(markdownToPretext(toMarkdown(xml))).toBe(xml);
   });
 });
+
+describe("objectives and outcomes", () => {
+  const toMarkdown = (xml: string) =>
+    ptxastToMarkdown(fromXml(xml) as unknown as Root);
+  const OBJECTIVES =
+    '<objectives xml:id="g"><title>Goals</title>' +
+    "<introduction><p>By the end:</p></introduction>" +
+    "<ol><li><p>Sets</p></li><li><p>Maps</p></li></ol>" +
+    "<conclusion><p>Good luck.</p></conclusion></objectives>";
+
+  it("writes the introduction and conclusion as plain blocks around the list", () => {
+    expect(toMarkdown(`<chapter><title>T</title>${OBJECTIVES}</chapter>`)).toBe(
+      "# T\n\n:::objectives[Goals]{#g}\nBy the end:\n\n1. Sets\n2. Maps\n\n" +
+        "Good luck.\n:::\n",
+    );
+  });
+
+  it.each([
+    ["an objectives", `${OBJECTIVES}<p>Body.</p>`],
+    [
+      "an outcomes after the body",
+      "<p>Body.</p><outcomes><ul><li><p>a</p></li></ul></outcomes>",
+    ],
+    [
+      "a description list",
+      "<objectives><introduction><p>Terms:</p></introduction>" +
+        "<dl><li><title>A</title><p>One.</p></li></dl></objectives>",
+    ],
+  ])("round-trips %s", (_, xml) => {
+    const chapter = `<chapter><title>T</title>${xml}</chapter>`;
+    expect(markdownToPretext(toMarkdown(chapter))).toBe(chapter);
+  });
+
+  it.each([
+    ["before", OBJECTIVES + "<introduction><p>Intro.</p></introduction>"],
+    ["after", "<introduction><p>Intro.</p></introduction>" + OBJECTIVES],
+  ])(
+    "round-trips objectives %s the introduction of a chapter with sections",
+    (_, front) => {
+      const chapter =
+        `<chapter><title>T</title>${front}` +
+        "<section><title>S</title><p>Body.</p></section></chapter>";
+      expect(markdownToPretext(toMarkdown(chapter))).toBe(chapter);
+    },
+  );
+});

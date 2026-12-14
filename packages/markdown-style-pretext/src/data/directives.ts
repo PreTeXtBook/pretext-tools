@@ -121,6 +121,27 @@ const CONTAINER_SEEDS: Record<string, ContainerSeed> = {
       "its column of terms. A definition list on its own (a term, then lines " +
       "starting `: `) is a `<dl>` already; this only adds the attributes.",
   },
+
+  // goal-like (title?, introduction?, one list, conclusion?: the body is
+  // split around its first list)
+  objectives: {
+    category: "goal-like",
+    requiresStatement: false,
+    snippet: "${1:By the end of this you will be able to:}\n\n- $0",
+    documentation:
+      "The learning objectives (`<objectives>`) of a division, written at " +
+      "its start. Text before the first list becomes its `<introduction>`, " +
+      "text after the list its `<conclusion>`. The list is required.",
+  },
+  outcomes: {
+    category: "goal-like",
+    requiresStatement: false,
+    snippet: "${1:You should now be able to:}\n\n- $0",
+    documentation:
+      "The learning outcomes (`<outcomes>`) of a division, written at its " +
+      "end. Text before the first list becomes its `<introduction>`, text " +
+      "after the list its `<conclusion>`. The list is required.",
+  },
 };
 
 /**

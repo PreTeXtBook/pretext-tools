@@ -20,7 +20,8 @@ export type DirectiveCategory =
   | "solution-like"
   | "figure-like"
   | "division-like"
-  | "list-like";
+  | "list-like"
+  | "goal-like";
 
 /**
  * Semantic specification for how a directive type should be converted.
@@ -231,6 +232,20 @@ export const DIRECTIVE_SPEC_TABLE: Readonly<Record<string, DirectiveSpec>> = {
   // list-like (attributes for the list inside, which Markdown has no place
   // for: `:::dl{width=narrow}` around a definition list)
   dl: { type: "dl", category: "list-like", requiresStatement: false },
+
+  // goal-like (PreTeXt's GoalLike: `title?, introduction?, (ol | ul | dl),
+  // conclusion?`; the body is split around its first list, which stays a
+  // direct child instead of going inside a <p>)
+  objectives: {
+    type: "objectives",
+    category: "goal-like",
+    requiresStatement: false,
+  },
+  outcomes: {
+    type: "outcomes",
+    category: "goal-like",
+    requiresStatement: false,
+  },
 };
 
 /**
