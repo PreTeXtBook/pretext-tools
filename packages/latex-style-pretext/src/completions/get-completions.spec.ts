@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import { getLatexCompletions } from "./get-completions";
 import {
   InsertTextFormat,
+  TextEdit,
   type CompletionItem,
+  type Range,
 } from "vscode-languageserver-types";
 
 /** Run completions at the "|" marker in a fixture. */
@@ -15,6 +17,15 @@ function complete(fixture: string): CompletionItem[] {
 const labels = (items: CompletionItem[]) => items.map((i) => i.label);
 const byLabel = (items: CompletionItem[], label: string) =>
   items.find((i) => i.label === label);
+
+/** The range an item edits, which it gives as a plain `TextEdit`. */
+function editRange(item: CompletionItem | undefined): Range {
+  const edit = item?.textEdit;
+  if (!edit || !TextEdit.is(edit)) {
+    throw new Error(`${item?.label ?? "no item"}: expected a TextEdit`);
+  }
+  return edit.range;
+}
 
 describe("environment completions", () => {
   it("offers environments after \\begin{", () => {
@@ -37,7 +48,7 @@ describe("environment completions", () => {
     // Editor auto-closed the brace: `\begin{}` with the cursor inside.
     const item = byLabel(complete("\\begin{theo|}"), "theorem");
     // The edit range must cover the trailing `}` (end > start + prefix).
-    const { start, end } = item!.textEdit!.range;
+    const { start, end } = editRange(item);
     expect(end.character).toBeGreaterThan(start.character + "theo".length);
   });
 
@@ -117,7 +128,7 @@ describe("\\begin{...} snippet", () => {
 
   it("leaves the closing brace alone, which a full skeleton would consume", () => {
     const item = byLabel(complete(skeleton("theo")), "theorem");
-    const { start, end } = item!.textEdit!.range;
+    const { start, end } = editRange(item);
     expect(end.character - start.character).toBe("theo".length);
   });
 
