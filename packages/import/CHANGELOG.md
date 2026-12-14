@@ -1,5 +1,14 @@
 # @pretextbook/import
 
+## 0.17.9
+
+### Patch Changes
+
+- Updated dependencies [f486d29]
+- Updated dependencies [f486d29]
+  - @pretextbook/latex-pretext@0.4.2
+  - @pretextbook/remark-pretext@0.7.0
+
 ## 0.17.8
 
 ### Patch Changes
