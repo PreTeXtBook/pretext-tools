@@ -451,7 +451,7 @@ along with MathBook XML.  If not, see <http://www.gnu.org/licenses/>.
                 print(loan_total)
         </code>
         <tests>
-          from unittest.gui import TestCaseGui
+                from unittest.gui import TestCaseGui
 
                 class MyTests(TestCaseGui):
 
@@ -498,7 +498,7 @@ along with MathBook XML.  If not, see <http://www.gnu.org/licenses/>.
                 print(loan_total)
         </code>
         <tests>
-          from unittest.gui import TestCaseGui
+                from unittest.gui import TestCaseGui
 
                 class MyTests(TestCaseGui):
 
@@ -532,7 +532,7 @@ along with MathBook XML.  If not, see <http://www.gnu.org/licenses/>.
                     SELECT * FROM test
         </code>
         <tests>
-          assert 1,1 == world
+                    assert 1,1 == world
                     assert 0,1 == hello
                     assert 2,1 == 35
         </tests>
@@ -1051,7 +1051,7 @@ along with MathBook XML.  If not, see <http://www.gnu.org/licenses/>.
                     }
         </code>
         <tests>
-          import static org.junit.Assert.*;
+                    import static org.junit.Assert.*;
                     import org.junit.*;
                     import java.io.*;
 
@@ -1096,7 +1096,7 @@ along with MathBook XML.  If not, see <http://www.gnu.org/licenses/>.
                 }
         </code>
         <tests visible="yes">
-          <![CDATA[
+<![CDATA[
 
 //There should be two visible empty lines above this line
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
@@ -2831,7 +2831,7 @@ TEST_CASE( "Test the add function" ) {
                 ]]>
       </code>
       <tests>
-        <![CDATA[
+                <![CDATA[
                 import static org.junit.Assert.*;
                 import org.junit.*;
                 import java.io.*;
@@ -4270,7 +4270,7 @@ TEST_CASE( "Test the add function" ) {
         </block>
       </blocks>
       <tests>
-        assert 1,1 == world
+            assert 1,1 == world
             assert 0,1 == hello
             assert 2,1 == 42
       </tests>
@@ -7641,7 +7641,7 @@ TEST_CASE( "Test the add function" ) {
         <slate surface="html">
           <style>
             .showEval { font-family: monospace; font-size: 1.5em; }
-                    .showEval span { vertical-align: text-top; }
+            .showEval span { vertical-align: text-top; }
           </style>
           <button id="nextStep">
             Next Step

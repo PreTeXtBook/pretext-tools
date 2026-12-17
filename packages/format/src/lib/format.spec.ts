@@ -86,6 +86,16 @@ describe("format", () => {
       );
     });
 
+    it("preserves the indentation of Python in <tests>", () => {
+      const input = `<program><input>x = 1</input><tests>def f():\n    return 1</tests></program>`;
+
+      // Unit tests run as written: setting the first line flush with the rest
+      // would make `return` leave the body of `f`.
+      expect(formatPretext(input)).toContain(
+        `<tests>def f():\n    return 1</tests>`,
+      );
+    });
+
     it("preserves leading whitespace in <stdin>", () => {
       const input = `<program><input>x = input()</input><stdin>  padded\nsecond</stdin></program>`;
       const result = formatPretext(input);
@@ -397,7 +407,7 @@ describe("mixed content outside paragraphs", () => {
   it("does not reflow display math mixed with markup", () => {
     const input = `<me>a % comment\nb <fillin/></me>`;
 
-    expect(formatPretext(input)).toContain("a % comment\nb");
+    expect(formatPretext(input)).toContain("  a % comment\n  b");
   });
 
   it("keeps the line breaks in <m> when unexpanding", () => {
@@ -563,5 +573,92 @@ describe("schema root elements", () => {
         "</slideshow>",
       ].join("\n"),
     );
+  });
+});
+
+// The annotated ("View Source") examples on pretextbook.org are formatted with
+// breakLines "many", so stray blank lines show up there inside paragraphs.
+describe("blank lines around wrapped prose (breakLines many)", () => {
+  const many = { breakLines: "many" as const, printWidth: 24 };
+
+  it("does not split a paragraph between lines that start with inline markup", () => {
+    const input = `<p><m>aaaaaaa</m> bbbbb <m>ccccccc</m> ddddd <xref ref="e"/> fffff</p>`;
+
+    expect(formatPretext(input, many)).toBe(
+      [
+        "<p>",
+        "  <m>aaaaaaa</m> bbbbb",
+        "  <m>ccccccc</m> ddddd",
+        '  <xref ref="e"/> fffff',
+        "</p>",
+      ].join("\n"),
+    );
+  });
+
+  it("does not put a blank line between a wrapped heading's prose lines", () => {
+    const input = `<section><title><m>aaaaaaa</m> bbbbb <m>ccccccc</m> ddddd</title><p>x</p></section>`;
+
+    expect(formatPretext(input, many)).toContain(
+      "    <m>aaaaaaa</m> bbbbb\n    <m>ccccccc</m> ddddd\n  </title>",
+    );
+  });
+
+  it("still separates block elements", () => {
+    const input = `<section><title>T</title><p>a</p><p>b</p></section>`;
+
+    expect(formatPretext(input, many)).toBe(
+      [
+        "<section>",
+        "",
+        "  <title>T</title>",
+        "",
+        "  <p>",
+        "    a",
+        "  </p>",
+        "",
+        "  <p>",
+        "    b",
+        "  </p>",
+        "",
+        "</section>",
+      ].join("\n"),
+    );
+  });
+});
+
+// Leading whitespace in non-verbatim text is insignificant, so it is re-indented
+// to the element's depth; line breaks stay, since in math a LaTeX `%` comment
+// runs to the end of its line.
+describe("multi-line text in a block element", () => {
+  it("re-indents every line of display math, not just the first", () => {
+    const input = [
+      "<section>",
+      "<p>Weil:",
+      "      <md>",
+      "  a = b",
+      "  + c",
+      "    + d",
+      "      </md></p>",
+      "</section>",
+    ].join("\n");
+
+    expect(formatPretext(input)).toContain(
+      ["    <md>", "      a = b", "      + c", "        + d", "    </md>"].join(
+        "\n",
+      ),
+    );
+  });
+
+  it("keeps a LaTeX comment on its own line", () => {
+    const input = `<section><me>a % comment\n      b</me></section>`;
+
+    expect(formatPretext(input)).toContain("    a % comment\n    b\n");
+  });
+
+  it("is idempotent", () => {
+    const input = `<section><md>\n  a\n+ b\n</md></section>`;
+    const once = formatPretext(input);
+
+    expect(formatPretext(once)).toBe(once);
   });
 });

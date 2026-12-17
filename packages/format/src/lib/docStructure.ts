@@ -244,6 +244,7 @@ export const verbatimTags = [
   "jscmp", // JavaScript comparison expression
   "mermaid", // Mermaid source; relative indentation is significant
   "stdin", // data piped to a <program>
+  "tests", // unit tests run against a <program>; Python and GDScript among them
   "asymptote-preamble",
   "setupScript", // JavaScript run before an <interactive> renders
   "postRenderScript", // JavaScript run after an <interactive> renders
