@@ -188,6 +188,71 @@ confirm). Its source-selection step — format dropdown, main-document picker,
 and per-file attach controls — appears whenever the upload leaves a real choice
 open, and is always reachable from the review step.
 
+### Feeding the wizard a file, and other sources
+
+A host that already holds a `File` — fetched elsewhere, say — passes it as
+`initialFile` (on `ImportWizard` or `ImportUploadPanel`). Each new `File` is
+imported as if it had been dropped; re-rendering with the same one does nothing.
+
+To offer more ways in on the upload step itself, pass `sources`. The wizard then
+shows tabs — "Upload a file", then one per source — and each source renders its
+own body. A source either hands over a file with `submitFile`, or calls `run`
+with an async task, which runs under the wizard's processing screen (with a
+Cancel that aborts the task's signal) and lands on its error screen if it
+rejects:
+
+```tsx
+const fromDrive: ImportSourceProvider = {
+  id: "drive",
+  label: "From my drive",
+  render: ({ run }) => (
+    <DrivePicker
+      onPick={(id) => run((signal) => downloadFromDrive(id, signal))}
+    />
+  ),
+};
+```
+
+#### Importing from GitHub
+
+`createGithubArchiveSource` is such a source: the author pastes a link to a
+public repository (`github.com/owner/repo`), a branch (`…/tree/dev`), or a
+folder (`…/tree/main/books/calculus`, which imports only that folder).
+
+```tsx
+import { createGithubArchiveSource } from "@pretextbook/import/react";
+
+<ImportWizard
+  sources={[
+    createGithubArchiveSource({
+      proxyUrl: "/github_archive",
+      headers: { "X-CSRF-Token": csrfToken },
+      credentials: "same-origin",
+    }),
+  ]}
+  onConfirm={handleConfirm}
+/>;
+```
+
+Browsers cannot download GitHub archives themselves (`codeload.github.com`
+sends no CORS headers), so the host runs a small proxy with this contract:
+
+- request: `POST <proxyUrl>`, JSON body
+  `{ "url": "https://codeload.github.com/<owner>/<repo>/zip/<ref>" }`
+- success: the ZIP bytes, with any non-JSON content type
+- failure: JSON `{ "error": "<message shown to the author>" }`, any status
+
+The proxy should refuse any `url` that does not start with
+`https://codeload.github.com/`, and may cap the archive size. The archive is
+re-rooted (GitHub's `<repo>-<ref>/` wrapper folder dropped, then trimmed to the
+linked folder) and enters the wizard as `<repo>.zip`, exactly as a dropped ZIP
+would. The same steps are available without React from `@pretextbook/import`:
+`parseGithubUrl`, `githubArchiveUrl`, `fetchGithubArchive`, and
+`rerootGithubArchive`.
+
+In a `/tree/` link the first segment after `tree` is read as the branch, so a
+branch whose name contains `/` cannot be combined with a folder.
+
 ### Choosing the default import style
 
 A LaTeX or Markdown upload can be imported two ways: `"converted"` (the

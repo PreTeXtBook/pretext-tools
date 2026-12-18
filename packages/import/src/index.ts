@@ -240,6 +240,16 @@ export type {
   InsertRecord,
 } from "./lib/types";
 export {
+  parseGithubUrl,
+  githubArchiveUrl,
+  githubArchiveFileName,
+  fetchGithubArchive,
+  rerootGithubArchive,
+  DEFAULT_GITHUB_ARCHIVE_TIMEOUT_MS,
+  type GithubArchiveRef,
+  type GithubArchiveOptions,
+} from "./lib/github/github-archive";
+export {
   createWorkerEngine,
   runConversionInWorker,
   ConversionCancelledError,
