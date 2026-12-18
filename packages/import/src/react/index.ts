@@ -11,6 +11,13 @@ export type {
   PreparedUpload,
 } from "./import-wizard";
 
+export type {
+  ImportSourceProvider,
+  ImportSourceContext,
+} from "./import-sources";
+export { createGithubArchiveSource } from "./github-source";
+export type { GithubArchiveSourceOptions } from "./github-source";
+
 export { ProcessingPanel } from "./processing-panel";
 export type { ProcessingPanelProps } from "./processing-panel";
 

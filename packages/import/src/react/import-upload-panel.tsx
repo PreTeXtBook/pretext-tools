@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   handleImportUploadFile,
   type ImportProjectOptions,
@@ -22,6 +22,12 @@ export interface ImportUploadPanelProps {
   defaultDocumentKind?: DocumentKind | "auto";
   /** When provided, takes precedence — UI controls hidden. */
   importOptions?: ImportProjectOptions;
+  /**
+   * A file handed over by the host instead of dropped by the user. Each new
+   * `File` is imported as if dropped; re-rendering with the same one does
+   * nothing.
+   */
+  initialFile?: File;
   onImport: (result: ImportedProjectResult) => void;
 }
 
@@ -39,6 +45,7 @@ export function ImportUploadPanel({
   disabled = false,
   defaultDocumentKind = "auto",
   importOptions,
+  initialFile,
   onImport,
 }: ImportUploadPanelProps) {
   const text = useMemo(
@@ -74,6 +81,15 @@ export function ImportUploadPanel({
       setBusy(false);
     }
   };
+
+  const handledInitialFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (initialFile && initialFile !== handledInitialFileRef.current) {
+      handledInitialFileRef.current = initialFile;
+      void processFile(initialFile);
+    }
+    // processFile is recreated every render; only a new file should trigger.
+  }, [initialFile]);
 
   return (
     <section aria-label="Import upload panel">

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   extractUpload,
   handleImportUploadFile,
@@ -29,6 +29,10 @@ import {
   type ImportMode,
 } from "../lib/import-mode";
 import { ProcessingPanel } from "./processing-panel";
+import type {
+  ImportSourceContext,
+  ImportSourceProvider,
+} from "./import-sources";
 import type { DocumentKind } from "../lib/layout/document-kind";
 import {
   analyzeImportSources,
@@ -125,6 +129,9 @@ export interface ImportEngine {
    */
   cancel?: () => void;
 }
+
+/** Tab id of the built-in drop zone when `sources` adds others. */
+const UPLOAD_TAB_ID = "upload";
 
 /** The default engine: the in-browser pure-TS pipeline, no external tools. */
 const BUILTIN_ENGINE: ImportEngine = {
@@ -254,6 +261,19 @@ export interface ImportWizardProps {
    * and the notice is shown without the offer.
    */
   shareConversion?: ShareConversionOffer;
+  /**
+   * A file to import, handed over by the host rather than dropped by the
+   * author — one fetched elsewhere, say. Each new `File` is converted as if it
+   * had been dropped on the upload step; re-rendering with the same one does
+   * nothing.
+   */
+  initialFile?: File;
+  /**
+   * More ways to get a file in besides the upload drop zone. When any are
+   * given, the upload step shows tabs: "Upload a file", then one per source
+   * (see `createGithubArchiveSource` for one this package ships).
+   */
+  sources?: ImportSourceProvider[];
 }
 
 /** What the host knows about the document an import is being inserted into. */
@@ -352,6 +372,8 @@ export function ImportWizard({
   engines,
   insertTarget,
   shareConversion,
+  initialFile,
+  sources,
 }: ImportWizardProps) {
   const engineList = engines && engines.length > 0 ? engines : [BUILTIN_ENGINE];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -400,6 +422,14 @@ export function ImportWizard({
   // reports back — one still in flight from the last conversion cannot say
   // "Shared" over a result it never saw.
   const shareRequestRef = useRef(0);
+  // Which upload-step tab is showing: the drop zone, or one of `sources`.
+  const [activeSourceId, setActiveSourceId] = useState<string>(UPLOAD_TAB_ID);
+  // A source's download in flight, so Cancel can abort it and the processing
+  // screen can say what it is waiting on.
+  const sourceTaskRef = useRef<AbortController | null>(null);
+  const [processingMessage, setProcessingMessage] = useState<
+    string | undefined
+  >(undefined);
 
   const activeEngine =
     engineList.find((engine) => engine.id === activeEngineId) ?? engineList[0];
@@ -635,6 +665,8 @@ export function ImportWizard({
     resetShare();
 
     cancelledRef.current = false;
+    sourceTaskRef.current = null;
+    setProcessingMessage(undefined);
     setStep({ name: "processing" });
     await nextPaint();
     try {
@@ -692,6 +724,66 @@ export function ImportWizard({
     }
   };
 
+  /**
+   * Run a source's fetch under the processing screen, then convert what it
+   * returns. Cancel aborts the fetch and returns to the upload step.
+   */
+  const runSourceTask = async (
+    task: (signal: AbortSignal) => Promise<File>,
+    message?: string,
+  ) => {
+    sourceTaskRef.current?.abort();
+    const controller = new AbortController();
+    sourceTaskRef.current = controller;
+    cancelledRef.current = false;
+    setProcessingMessage(message);
+    setStep({ name: "processing" });
+    let file: File;
+    try {
+      file = await task(controller.signal);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      sourceTaskRef.current = null;
+      setProcessingMessage(undefined);
+      setStep({
+        name: "error",
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not fetch the file.",
+      });
+      return;
+    }
+    if (controller.signal.aborted) {
+      return;
+    }
+    await processFile(file);
+  };
+
+  const cancelSourceTask = () => {
+    sourceTaskRef.current?.abort();
+    sourceTaskRef.current = null;
+    setProcessingMessage(undefined);
+    setStep({ name: "upload" });
+  };
+
+  const sourceContext: ImportSourceContext = {
+    submitFile: (file) => void processFile(file),
+    run: (task, options) => void runSourceTask(task, options?.message),
+  };
+
+  // A host-supplied file converts as if dropped, once per `File` object.
+  const handledInitialFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (initialFile && initialFile !== handledInitialFileRef.current) {
+      handledInitialFileRef.current = initialFile;
+      void processFile(initialFile);
+    }
+    // processFile is recreated every render; only a new file should trigger.
+  }, [initialFile]);
+
   /** Drop everything the review step accumulated about one conversion. */
   const resetReviewState = () => {
     setMode(defaultImportMode);
@@ -747,8 +839,13 @@ export function ImportWizard({
   if (step.name === "processing") {
     return (
       <ProcessingPanel
+        message={processingMessage}
         onCancel={
-          activeEngine.cancel ? () => cancelProcessing(prepared) : undefined
+          sourceTaskRef.current
+            ? cancelSourceTask
+            : activeEngine.cancel
+              ? () => cancelProcessing(prepared)
+              : undefined
         }
       />
     );
@@ -1433,6 +1530,9 @@ export function ImportWizard({
   }
 
   // Upload step
+  const activeSource = sources?.find((source) => source.id === activeSourceId);
+  // A host that drops the active source falls back to the drop zone.
+  const shownSourceId = activeSource ? activeSource.id : UPLOAD_TAB_ID;
   return (
     <div className="flex flex-col gap-4">
       {!importOptions ? (
@@ -1457,54 +1557,90 @@ export function ImportWizard({
         </div>
       ) : null}
 
-      <div
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && fileInputRef.current?.click()}
-        onClick={() => fileInputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) void processFile(file);
-        }}
-        className={`flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed p-10 text-center transition-colors ${
-          dragActive
-            ? "border-blue-500 bg-blue-50"
-            : "border-slate-300 bg-slate-50 hover:border-slate-400"
-        }`}
-      >
-        <p className="text-slate-600">Drop a file here, or click to select.</p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            fileInputRef.current?.click();
-          }}
-          className="rounded bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
+      {sources && sources.length > 0 ? (
+        <div
+          role="tablist"
+          aria-label="Import source"
+          className="flex gap-1 border-b border-slate-200 text-sm"
         >
-          Select File
-        </button>
-        <p className="text-xs text-slate-400">
-          Supports {acceptExtensions.join(", ")}
-        </p>
-        <input
-          ref={fileInputRef}
-          type="file"
-          hidden
-          accept={acceptExtensions.join(",")}
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            if (file) void processFile(file);
-            e.currentTarget.value = "";
+          {[{ id: UPLOAD_TAB_ID, label: "Upload a file" }, ...sources].map(
+            (source) => {
+              const selected = source.id === shownSourceId;
+              return (
+                <button
+                  key={source.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveSourceId(source.id)}
+                  className={`-mb-px border-b-2 px-3 py-2 font-medium ${
+                    selected
+                      ? "border-blue-700 text-blue-700"
+                      : "border-transparent text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {source.label}
+                </button>
+              );
+            },
+          )}
+        </div>
+      ) : null}
+
+      {activeSource ? (
+        <div role="tabpanel">{activeSource.render(sourceContext)}</div>
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === "Enter" && fileInputRef.current?.click()}
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
           }}
-        />
-      </div>
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) void processFile(file);
+          }}
+          className={`flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed p-10 text-center transition-colors ${
+            dragActive
+              ? "border-blue-500 bg-blue-50"
+              : "border-slate-300 bg-slate-50 hover:border-slate-400"
+          }`}
+        >
+          <p className="text-slate-600">
+            Drop a file here, or click to select.
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
+            className="rounded bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
+          >
+            Select File
+          </button>
+          <p className="text-xs text-slate-400">
+            Supports {acceptExtensions.join(", ")}
+          </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            hidden
+            accept={acceptExtensions.join(",")}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              if (file) void processFile(file);
+              e.currentTarget.value = "";
+            }}
+          />
+        </div>
+      )}
 
       {[
         ...new Set(
