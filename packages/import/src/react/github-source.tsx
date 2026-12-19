@@ -51,7 +51,11 @@ function GithubSourceForm({
   context: ImportSourceContext;
   fetchOptions: Omit<GithubArchiveOptions, "signal">;
 }) {
-  const [link, setLink] = useState("");
+  // The link lives in the wizard, not here: this form unmounts behind the
+  // processing and error screens, and a failed download should come back
+  // with the link still in the box, ready to correct.
+  const link = typeof context.state === "string" ? context.state : "";
+  const setLink = (value: string) => context.setState(value);
   const [problem, setProblem] = useState<string | null>(null);
 
   const submit = () => {
