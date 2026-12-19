@@ -170,9 +170,15 @@ function appendNode(
       out.push(`${ctx.ind.repeat(depth)}<![CDATA[${node.value}]]>`);
       break;
     case "text": {
-      // Whitespace-only text between tags is dropped; non-empty text is re-indented.
-      const v = node.value.trim();
-      if (v) out.push(`${ctx.ind.repeat(depth)}${escText(v)}`);
+      // Whitespace-only text between tags is dropped; non-empty text is
+      // re-indented line by line (text-only display math, for one, lands here).
+      const ind = ctx.ind.repeat(depth);
+      const lines = dedentLines(node.value);
+      if (lines.length > 0) {
+        out.push(
+          lines.map((l) => (l.trim() ? `${ind}${escText(l)}` : "")).join("\n"),
+        );
+      }
       break;
     }
     case "element":
@@ -298,14 +304,11 @@ function appendSmartPar(
   }
   // Doesn't fit — reflow in par format (open tag, wrapped content, close tag).
   out.push(`${ind}${openTag(node)}`);
-  for (const line of reflowTokens(
-    tokens,
-    ctx.printWidth,
-    childInd.length,
-    ctx.breakSentences,
-  )) {
-    out.push(`${childInd}${line}`);
-  }
+  pushProse(
+    out,
+    childInd,
+    reflowTokens(tokens, ctx.printWidth, childInd.length, ctx.breakSentences),
+  );
   out.push(`${ind}</${node.name}>`);
 }
 
@@ -325,14 +328,11 @@ function appendPar(
   }
   out.push(`${ind}${openTag(node)}`);
   const tokens = collectTokens(node.children);
-  for (const line of reflowTokens(
-    tokens,
-    ctx.printWidth,
-    childInd.length,
-    ctx.breakSentences,
-  )) {
-    out.push(`${childInd}${line}`);
-  }
+  pushProse(
+    out,
+    childInd,
+    reflowTokens(tokens, ctx.printWidth, childInd.length, ctx.breakSentences),
+  );
   out.push(`${ind}</${node.name}>`);
 }
 
@@ -399,14 +399,11 @@ function appendMixedContent(
       }
       const tokens = collectTokens(run);
       if (tokens.length > 0) {
-        for (const line of reflowTokens(
-          tokens,
-          ctx.printWidth,
-          ind.length,
-          ctx.breakSentences,
-        )) {
-          out.push(`${ind}${line}`);
-        }
+        pushProse(
+          out,
+          ind,
+          reflowTokens(tokens, ctx.printWidth, ind.length, ctx.breakSentences),
+        );
       }
     }
   }
@@ -424,7 +421,15 @@ function appendMixedPar(
     return;
   }
   out.push(`${ind}${openTag(node)}`);
-  appendMixedContent(node.children, out, depth + 1, ctx, isBlockChild);
+  // The <title> of an <li> is a heading, on a line of its own, where in a raw
+  // <biblio> it is part of the citation and flows with the text.
+  const isBlock =
+    node.name === "li"
+      ? (c: RootContent | ElementContent) =>
+          isBlockChild(c) ||
+          (c.type === "element" && headingTags.includes(c.name))
+      : isBlockChild;
+  appendMixedContent(node.children, out, depth + 1, ctx, isBlock);
   out.push(`${ind}</${node.name}>`);
 }
 
@@ -474,18 +479,35 @@ function appendBlock(
   out.push(`${ind}</${node.name}>`);
 }
 
+// ─── Prose lines ──────────────────────────────────────────────────────────────
+// applyBlankLines decides from the text of each line, and a wrapped line of
+// prose can begin with inline markup (`<m>x</m> is ...`) that looks just like an
+// opening tag. So each line of reflowed prose carries this prefix until
+// applyBlankLines removes it. U+0000 is not allowed anywhere in an XML document,
+// so no content can begin with it.
+const PROSE = "\u0000";
+
+function pushProse(out: string[], indent: string, lines: string[]): void {
+  for (const line of lines) out.push(`${PROSE}${indent}${line}`);
+}
+
 // ─── Blank line post-processing ───────────────────────────────────────────────
 // Blank lines are inserted as a separate pass so the serializer functions above
 // don't need look-ahead logic while building the line array.
 
 function applyBlankLines(lines: string[], ctx: Ctx): string[] {
   const result: string[] = [];
+  // A prose line is never a tag, whatever it begins with, so it reads as empty
+  // to the rules below.
+  const markup = (line: string) => (line.startsWith(PROSE) ? "" : line.trim());
 
   for (let i = 0; i < lines.length; i++) {
-    const cur = lines[i].trim();
-    const next = i < lines.length - 1 ? lines[i + 1].trim() : null;
+    const cur = markup(lines[i]);
+    const next = i < lines.length - 1 ? markup(lines[i + 1]) : null;
 
-    result.push(lines[i]);
+    result.push(
+      lines[i].startsWith(PROSE) ? lines[i].slice(PROSE.length) : lines[i],
+    );
 
     // Always insert a blank line after the XML declaration.
     if (i === 0 && /^<\?xml(?:\s|\?>)/.test(cur)) {
@@ -779,6 +801,41 @@ function unexpand(child: ElementContent): ElementContent {
     return { ...c, value };
   });
   return { ...child, children };
+}
+
+/**
+ * The lines of a text node, ready to be indented: leading and trailing blank
+ * lines dropped, and the text's own left margin taken off, so that each line
+ * keeps only its indentation relative to the others. Whitespace-only text gives
+ * []. Line breaks are kept, since in display math a LaTeX `%` comment runs to
+ * the end of its line.
+ *
+ * The text's margin used to be kept on every line but the first. So
+ * `<md>\n        a\n        + b\n      </md>` at a shallower depth came out with
+ * `a` re-indented and `+ b` left where it was, which pulled the source left of
+ * its element and broke the "View Source" annotations of pretextbook.org.
+ *
+ * The first line needs thought: when the text begins on the opening tag's line
+ * (`<me>a % comment\n      b</me>`), its column in the source is unknown, and
+ * it has no leading whitespace to measure.
+ */
+function dedentLines(value: string): string[] {
+  // Text that begins on the opening tag's line has a first line with no
+  // indentation of its own: it is set flush, and only the later lines decide
+  // the margin.
+  const onTagLine = !/^[ \t]*\n/.test(value);
+  const lines = value
+    .replace(/^\s*\n/, "")
+    .trimEnd()
+    .split("\n");
+  if (lines[0] === "") return [];
+  const indents = lines
+    .filter((line, i) => line.trim() && !(i === 0 && onTagLine))
+    .map((line) => line.length - line.trimStart().length);
+  const margin = indents.length > 0 ? Math.min(...indents) : 0;
+  return lines.map((line, i) =>
+    i === 0 && onTagLine ? line.trimStart() : line.slice(margin),
+  );
 }
 
 // ─── Text escaping ────────────────────────────────────────────────────────────
