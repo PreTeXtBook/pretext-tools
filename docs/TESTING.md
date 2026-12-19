@@ -20,7 +20,7 @@ npx vitest run --help                  # Other Vitest options
 **Coverage**: 41 passing tests across:
 - **Parse utilities** (`src/parse/utils.spec.ts`) — LSP position math, coordinate conversions
 - **LSP helpers** (`src/lsp-server/*.spec.ts`) — validation filters, project-file detection
-- **Completions** (`src/lsp-server/completions/utils.spec.ts`) — tag detection, publication files
+- **Completions** (`src/lsp-server/completions/utils.spec.ts`) — publication-file detection
 - **Pure logic** (`src/*.spec.ts`) — project manifest parsing, spell-check patterns, document outline parsing
 
 ### Integration Tests (Mocha + VS Code)

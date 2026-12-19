@@ -75,12 +75,16 @@ export async function getCompletions(
 
   return completionItems.map((item: CompletionItem, i: number) => {
     completionCache[i] = item;
+    // The editor ranks, filters and inserts from the list as sent, and
+    // resolves only the item in focus; so whatever does that has to be here,
+    // and resolve adds just the documentation.
     return {
       label: item.label,
-      // insertText: item.insertText,
-      textEdit: item.textEdit,
-      // insertTextFormat: item.insertTextFormat,
       kind: item.kind,
+      textEdit: item.textEdit,
+      insertTextFormat: item.insertTextFormat,
+      sortText: item.sortText,
+      filterText: item.filterText,
       data: i,
     };
   });

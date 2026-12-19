@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CompletionItemKind,
+  InsertTextFormat,
   TextEdit,
   type CompletionItem,
   type Range,
@@ -285,5 +286,156 @@ describe("getPretextCompletions at the document root", () => {
     expect(found).not.toContain("<!ptx-article");
     expect(found).toContain("<chapter>");
     expect(found).toContain("<p>");
+  });
+});
+
+describe("getPretextCompletions for xi:include", () => {
+  /** Completions at the end of `text`, as if the caret were there. */
+  const at = (text: string, schema?: CompletionSchema) => {
+    const lines = text.split("\n");
+    return getPretextCompletions({
+      text,
+      position: {
+        line: lines.length - 1,
+        character: lines[lines.length - 1].length,
+      },
+      schema,
+    });
+  };
+  const xinclude = async (text: string, schema?: CompletionSchema) =>
+    (await at(text, schema))?.find((item) => item.label === "<xi:include>");
+
+  it.each([
+    ["a division", "<chapter>\n  <"],
+    ["a book, which holds no paragraphs", "<book>\n  <"],
+    ["the root <pretext>, for a docinfo", "<pretext>\n  <"],
+    ["the back matter", "<backmatter>\n  <"],
+    ["an exercises division, for an exercise", "<exercises>\n  <"],
+    ["a block's statement", "<theorem>\n<statement>\n  <"],
+    ["a list item", "<ul>\n<li>\n  <"],
+  ])("offers it in %s", async (_, text) => {
+    expect(await xinclude(text)).toBeDefined();
+  });
+
+  it.each([
+    ["a paragraph", "<section>\n<p>Some text <"],
+    ["an inline element", "<p>Let <em>this <"],
+    ["a title", "<section>\n<title>A <"],
+    ["display math", "<p>\n<md>\n  <"],
+  ])("does not offer it in %s", async (_, text) => {
+    expect(await xinclude(text)).toBeUndefined();
+  });
+
+  it("does not offer it at the document root", async () => {
+    expect(await xinclude("<")).toBeUndefined();
+    expect(await xinclude("")).toBeUndefined();
+  });
+
+  it("inserts an empty href, then opens completions for it", async () => {
+    const item = await xinclude("<chapter>\n  <");
+    expect(item?.textEdit?.newText).toBe('<xi:include href="$1" />$0');
+    expect(item?.insertTextFormat).toBe(InsertTextFormat.Snippet);
+    expect(item?.command?.command).toBe("editor.action.triggerSuggest");
+    // The edit replaces the `<` just typed.
+    expect(editRange(item)).toEqual({
+      start: { line: 1, character: 2 },
+      end: { line: 1, character: 3 },
+    });
+  });
+
+  it("does not give it the Snippet kind", async () => {
+    // VS Code hides that kind under `editor.snippetSuggestions: "none"`.
+    const item = await xinclude("<chapter>\n  <");
+    expect(item?.kind).not.toBe(CompletionItemKind.Snippet);
+    expect(item?.sortText).toBe("xi:include");
+  });
+
+  it("completes the inserted href with the project's files", async () => {
+    // What `triggerSuggest` asks for, with the caret on the snippet's `$1`.
+    const line = '  <xi:include href="" />';
+    const items = await getPretextCompletions({
+      text: "<chapter>\n" + line + "\n</chapter>",
+      position: { line: 1, character: line.indexOf('""') + 1 },
+      currentFileDir: "/book/source",
+      sourceFiles: ["/book/source/ch-intro.ptx"],
+    });
+    expect(items?.map((item) => item.label)).toContain("ch-intro.ptx");
+    expect(items?.every((item) => item.kind === CompletionItemKind.File)).toBe(
+      true,
+    );
+  });
+
+  it("follows the schema's content model, not the element's name", async () => {
+    const schema: CompletionSchema = {
+      elementChildren: {
+        holder: { elements: ["section"], attributes: [] },
+        phrase: { elements: ["em"], attributes: [] },
+        section: { elements: [], attributes: [] },
+        em: { elements: [], attributes: [] },
+      },
+    };
+    expect(await xinclude("<holder>\n  <", schema)).toBeDefined();
+    expect(await xinclude("<phrase>\n  <", schema)).toBeUndefined();
+  });
+});
+
+describe("getPretextCompletions for a child that holds something else in some parents", () => {
+  /** What the items for `child`, offered at the end of `text`, insert. */
+  const inserts = async (text: string, child: string) => {
+    const lines = text.split("\n");
+    const items = await getPretextCompletions({
+      text,
+      position: {
+        line: lines.length - 1,
+        character: lines[lines.length - 1].length,
+      },
+    });
+    const start = new RegExp(`^<${child}[\\s/>]`);
+    return (items ?? [])
+      .map((item) => (TextEdit.is(item.textEdit) ? item.textEdit.newText : ""))
+      .filter((newText) => start.test(newText));
+  };
+
+  it("offers an image only the description that holds a paragraph", async () => {
+    const found = await inserts(
+      '<figure>\n<image source="a.png">\n  <',
+      "description",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("<p>");
+  });
+
+  it.each([
+    ["a notation", "<notation>\n<usage><m>x</m></usage>\n  <"],
+    ["a webwork", "<webwork>\n  <"],
+  ])("still offers %s its text description", async (_, text) => {
+    expect(await inserts(text, "description")).toEqual([
+      "<description>$1</description>$0",
+    ]);
+  });
+
+  it("offers a description list only the item that begins with a title", async () => {
+    const found = await inserts("<dl>\n  <", "li");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^<li>\s*<title>/);
+  });
+
+  it("still offers other lists both their items, neither with a title", async () => {
+    const found = await inserts("<ol>\n  <", "li");
+    expect(found).toHaveLength(2);
+    expect(found.some((newText) => newText.includes("<title>"))).toBe(false);
+  });
+
+  it("offers a paragraph only the WeBWorK logo", async () => {
+    expect(await inserts("<p>Made with <", "webwork")).toEqual([
+      "<webwork/>$0",
+    ]);
+  });
+
+  it("still offers an exercise its WeBWorK problems, not the logo", async () => {
+    const found = await inserts("<exercise>\n  <", "webwork");
+    expect(found).toHaveLength(2);
+    expect(found).not.toContain("<webwork/>$0");
+    expect(found.some((newText) => newText.includes("<pg-code>"))).toBe(true);
   });
 });
