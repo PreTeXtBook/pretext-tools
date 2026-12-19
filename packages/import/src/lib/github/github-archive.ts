@@ -76,7 +76,9 @@ function cleanPath(segments: string[]): string | undefined {
  * - the shorthand `<owner>/<repo>`
  *
  * In a `/tree/` link the first segment after `tree` is taken as the ref, so a
- * branch whose name contains `/` cannot be combined with a folder.
+ * branch whose name contains `/` (`feature/x`) cannot be reached that way: the
+ * rest of its name reads as a folder. Its archive link
+ * (`…/archive/refs/heads/feature/x.zip`) works, for the whole branch.
  *
  * Throws with a message for the author when the link is none of these.
  */
@@ -207,7 +209,7 @@ export async function rerootGithubArchive(
   if (kept === 0) {
     throw new Error(
       path
-        ? `The repository has no files under “${path}”. Check the folder name — a branch whose name contains “/” cannot be combined with a folder.`
+        ? `The repository has no files under “${path}”. Check the folder name. A branch whose name contains “/” cannot be reached from a /tree/ link; use its …/archive/refs/heads/<branch>.zip link instead.`
         : "The repository archive is empty.",
     );
   }
@@ -314,7 +316,13 @@ export async function fetchGithubArchive(
     if (!response.ok) {
       throw new Error(
         response.status === 404
-          ? `GitHub has no repository ${repoName}${ref.ref ? ` at “${ref.ref}”` : ""}, or it is private.`
+          ? `GitHub has no repository ${repoName}${ref.ref ? ` at “${ref.ref}”` : ""}, or it is private.${
+              // Only a `/tree/<ref>/<folder>` link carries a path, and that is
+              // where a branch like `feature/x` gets cut down to `feature`.
+              ref.path
+                ? ` If the branch name contains “/”, a /tree/ link cannot reach it: use github.com/${repoName}/archive/refs/heads/<branch>.zip instead, which imports the whole branch.`
+                : ""
+            }`
           : `Downloading ${repoName} from GitHub failed (HTTP ${response.status}).`,
       );
     }

@@ -430,6 +430,11 @@ export function ImportWizard({
   const [processingMessage, setProcessingMessage] = useState<
     string | undefined
   >(undefined);
+  // Each source's own state (the GitHub tab's link, say), by source id. Held
+  // here because a source's body unmounts whenever the upload step does.
+  const [sourceStates, setSourceStates] = useState<Record<string, unknown>>({});
+  // Closing the wizard mid-download stops the download.
+  useEffect(() => () => sourceTaskRef.current?.abort(), []);
 
   const activeEngine =
     engineList.find((engine) => engine.id === activeEngineId) ?? engineList[0];
@@ -736,6 +741,10 @@ export function ImportWizard({
     const controller = new AbortController();
     sourceTaskRef.current = controller;
     cancelledRef.current = false;
+    // This is a new upload: until it arrives there is no file on hand, so an
+    // earlier one cannot be offered to the other converter or for sharing.
+    setSourceFile(null);
+    setPrepared(null);
     setProcessingMessage(message);
     setStep({ name: "processing" });
     let file: File;
@@ -769,10 +778,13 @@ export function ImportWizard({
     setStep({ name: "upload" });
   };
 
-  const sourceContext: ImportSourceContext = {
+  const sourceContextFor = (id: string): ImportSourceContext => ({
     submitFile: (file) => void processFile(file),
     run: (task, options) => void runSourceTask(task, options?.message),
-  };
+    state: sourceStates[id],
+    setState: (state) =>
+      setSourceStates((current) => ({ ...current, [id]: state })),
+  });
 
   // A host-supplied file converts as if dropped, once per `File` object.
   const handledInitialFileRef = useRef<File | null>(null);
@@ -1588,7 +1600,9 @@ export function ImportWizard({
       ) : null}
 
       {activeSource ? (
-        <div role="tabpanel">{activeSource.render(sourceContext)}</div>
+        <div role="tabpanel">
+          {activeSource.render(sourceContextFor(activeSource.id))}
+        </div>
       ) : (
         <div
           role="button"

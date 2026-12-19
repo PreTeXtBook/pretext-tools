@@ -173,7 +173,23 @@ describe("fetchGithubArchive", () => {
     });
     await expect(
       fetchGithubArchive("o/r", { proxyUrl: PROXY, fetchImpl }),
-    ).rejects.toThrow(/no repository o\/r, or it is private/);
+    ).rejects.toThrow(/no repository o\/r, or it is private\.$/);
+  });
+
+  it("points a folder link's 404 at the archive link, for a branch with “/”", async () => {
+    const fetchImpl = respond("Not Found", {
+      status: 404,
+      contentType: "text/plain",
+    });
+    // Really branch `feature/x`, folder `book` — read as branch `feature`.
+    await expect(
+      fetchGithubArchive("https://github.com/o/r/tree/feature/x/book", {
+        proxyUrl: PROXY,
+        fetchImpl,
+      }),
+    ).rejects.toThrow(
+      /at “feature”, or it is private\. If the branch name contains “\/”.*github\.com\/o\/r\/archive\/refs\/heads\/<branch>\.zip/,
+    );
   });
 
   it("rejects a successful response that is not a ZIP", async () => {

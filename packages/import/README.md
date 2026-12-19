@@ -199,7 +199,9 @@ shows tabs — "Upload a file", then one per source — and each source renders 
 own body. A source either hands over a file with `submitFile`, or calls `run`
 with an async task, which runs under the wizard's processing screen (with a
 Cancel that aborts the task's signal) and lands on its error screen if it
-rejects:
+rejects. A source's body unmounts behind those screens, so anything it should
+keep for the author's next try — a typed link, say — goes in the context's
+`state`, set with `setState`; the wizard holds it per source until it unmounts:
 
 ```tsx
 const fromDrive: ImportSourceProvider = {
@@ -251,7 +253,11 @@ would. The same steps are available without React from `@pretextbook/import`:
 `rerootGithubArchive`.
 
 In a `/tree/` link the first segment after `tree` is read as the branch, so a
-branch whose name contains `/` cannot be combined with a folder.
+branch whose name contains `/` (`feature/x`) cannot be reached that way: the
+rest of its name is read as a folder, and the author is told the branch does
+not exist. Link to its archive instead —
+`github.com/owner/repo/archive/refs/heads/feature/x.zip` — which imports the
+whole branch.
 
 ### Choosing the default import style
 

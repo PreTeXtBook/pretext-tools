@@ -17,6 +17,16 @@ export interface ImportSourceContext {
     task: (signal: AbortSignal) => Promise<File>,
     options?: { message?: string },
   ) => void;
+  /**
+   * What this source last passed to `setState`; `undefined` until then. The
+   * wizard keeps it, by source `id`, for as long as the wizard is mounted —
+   * so a form's contents outlive the source's body, which unmounts behind
+   * the processing and error screens and when the author switches tabs. The
+   * wizard never reads it; narrow it before use.
+   */
+  state: unknown;
+  /** Replace this source's `state`, re-rendering the upload step. */
+  setState: (state: unknown) => void;
 }
 
 /**
@@ -24,7 +34,8 @@ export interface ImportSourceContext {
  * URL, a GitHub repository, a host's own file store. When `ImportWizardProps`
  * lists any, the upload step shows tabs: "Upload a file" first, then one per
  * source. Sources only appear on the upload step, so whatever they render is
- * gone once the wizard moves on.
+ * gone once the wizard moves on; keep anything that should survive a failed
+ * attempt (a typed link, say) in `ImportSourceContext.state`.
  */
 export interface ImportSourceProvider {
   /** Stable identifier, used as the tab's key. */

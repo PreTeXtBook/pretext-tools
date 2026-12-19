@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import { createGithubArchiveSource } from "./github-source";
-import { ImportWizard } from "./import-wizard";
+import { ImportWizard, type ImportEngine } from "./import-wizard";
 import type { ImportSourceProvider } from "./import-sources";
 
 async function repoZipResponse(): Promise<Response> {
@@ -150,6 +150,107 @@ describe("ImportWizard sources", () => {
     await waitFor(() => expect(aborted).toBe(true));
     expect(screen.getByRole("tablist")).toBeTruthy();
     expect(screen.queryByText("Import failed")).toBeNull();
+  });
+
+  it("keeps the typed link through a failed download and a tab switch", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ error: "No such folder." }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    render(
+      <ImportWizard
+        onConfirm={() => {}}
+        sources={[createGithubArchiveSource({ proxyUrl: "/p", fetchImpl })]}
+      />,
+    );
+
+    importFromGithub("github.com/me/notes/tree/main/bok");
+    await screen.findByText("Import failed");
+    fireEvent.click(screen.getByRole("button", { name: "Try Another File" }));
+
+    // Back on the GitHub tab, with the link ready to correct.
+    expect((linkInput() as HTMLInputElement).value).toBe(
+      "github.com/me/notes/tree/main/bok",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Upload a file" }));
+    fireEvent.click(githubTab());
+    expect((linkInput() as HTMLInputElement).value).toBe(
+      "github.com/me/notes/tree/main/bok",
+    );
+  });
+
+  it("aborts a download when the wizard unmounts", async () => {
+    let aborted = false;
+    const fetchImpl = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        }),
+    );
+    const { unmount } = render(
+      <ImportWizard
+        onConfirm={() => {}}
+        sources={[createGithubArchiveSource({ proxyUrl: "/p", fetchImpl })]}
+      />,
+    );
+
+    importFromGithub("me/notes");
+    await screen.findByText("Downloading me/notes from GitHub…");
+    unmount();
+
+    expect(aborted).toBe(true);
+  });
+
+  it("offers no converter switch for an earlier upload when a download fails", async () => {
+    // Two converters for `.md`, so an `.md` upload can be switched between
+    // them; the first never finishes, so the author can cancel out of it.
+    const slow: ImportEngine = {
+      id: "slow",
+      label: "Slow converter",
+      acceptExtensions: [".md"],
+      convertFile: () => new Promise<never>(() => {}),
+      cancel: () => {},
+    };
+    const other: ImportEngine = {
+      id: "other",
+      label: "Other converter",
+      acceptExtensions: [".md"],
+      convertFile: vi.fn(),
+    };
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ error: "GitHub is down." }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const { container } = render(
+      <ImportWizard
+        engines={[slow, other]}
+        onConfirm={() => {}}
+        sources={[createGithubArchiveSource({ proxyUrl: "/p", fetchImpl })]}
+      />,
+    );
+
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["# Old\n"], "old.md")] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    importFromGithub("me/notes");
+    await screen.findByText("GitHub is down.");
+
+    expect(
+      screen.queryByRole("button", { name: "Try Other converter Instead" }),
+    ).toBeNull();
+    expect(other.convertFile).not.toHaveBeenCalled();
   });
 });
 
