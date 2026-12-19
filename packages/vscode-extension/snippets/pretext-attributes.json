@@ -1,7 +1,7 @@
 {
   "bottom": {
     "prefix": "@bottom",
-    "body": "bottom=\"${1|minor, medium, major, none|}\"$0",
+    "body": "bottom=\"${1|minor,medium,major,none|}\"$0",
     "description": "bottom attribute, for side-by-sides"
   },
   "cols": {
@@ -31,7 +31,7 @@
   },
   "left": {
     "prefix": "@left",
-    "body": "left=\"${1|minor, medium, major, none|}\"$0",
+    "body": "left=\"${1|minor,medium,major,none|}\"$0",
     "description": "left border"
   },
   "margins": {
@@ -64,14 +64,14 @@
     "body": "parse=\"${1|text|}\"$0",
     "description": "parse=\"text\" if xi:include-ing code"
   },
-  "randomized": {
-    "prefix": "@randomized",
-    "body": "randomized=\"${1|yes,no|}\"$0",
-    "description": "randomized attribute, for exercises"
+  "randomize": {
+    "prefix": "@randomize",
+    "body": "randomize=\"${1|yes,no|}\"$0",
+    "description": "randomize attribute: shuffle the choices of a multiple-choice exercise, or the blocks of a Parsons problem"
   },
   "right": {
     "prefix": "@right",
-    "body": "right=\"${1|minor, medium, major, none|}\"$0",
+    "body": "right=\"${1|minor,medium,major,none|}\"$0",
     "description": "right attribute, for side-by-sides"
   },
   "text (for xref)": {
@@ -81,7 +81,7 @@
   },
   "top": {
     "prefix": "@top",
-    "body": "top=\"${1|minor, medium, major, none|}\"$0",
+    "body": "top=\"${1|minor,medium,major,none|}\"$0",
     "description": "top attribute, for side-by-sides"
   },
   "valign": {

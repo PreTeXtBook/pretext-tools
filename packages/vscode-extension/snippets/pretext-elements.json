@@ -63,6 +63,11 @@
     "body": "<caption>$1</caption>",
     "description": "caption"
   },
+  "cardsort": {
+    "prefix": "<cardsort>",
+    "body": "<cardsort>\n\t<match>\n\t\t<premise>$1</premise>\n\t\t<response>$2</response>\n\t</match>\n\t$0\n</cardsort>",
+    "description": "Card-sort problem: each match pairs one or more premises with a response."
+  },
   "cd": {
     "prefix": "<cd>",
     "body": "<cd>\n\t<cline>$1</cline>$0\n</cd>",
@@ -289,13 +294,13 @@
   },
   "match": {
     "prefix": "<match>",
-    "body": "<match order=\"$1\">\n\t<premise>$2</premise>\n\t<response>$3</response>\n</match>\n$0",
-    "description": "match pair for interactive Matching exercise"
+    "body": "<match>\n\t<premise>$1</premise>\n\t<response>$2</response>\n</match>\n$0",
+    "description": "match in a card-sort problem: premises and the response they go with"
   },
-  "matches": {
-    "prefix": "<matches>",
-    "body": "<matches>\n\t<match order=\"$1\">\n\t\t<premise>$2</premise>\n\t\t<response>$3</response>\n\t</match>\n\t$0\n</matches>",
-    "description": "Matches for interactive exercise"
+  "matching": {
+    "prefix": "<matching>",
+    "body": "<matching>\n\t<premise ref=\"$2\">$1</premise>\n\t$0\n\t<response xml:id=\"$2\">$3</response>\n</matching>",
+    "description": "Matching problem: premises, then responses. A premise's @ref lists the xml:ids of the responses it matches."
   },
   "md": {
     "prefix": "<md>",
@@ -388,7 +393,7 @@
   },
   "program": {
     "prefix": "<program>",
-    "body": "<program language=\"$1$\">\n\t<input>\n$0\n\t</input>\n</program>",
+    "body": "<program language=\"$1\">\n\t<code>\n$0\n\t</code>\n</program>",
     "description": "program (program-like)"
   },
   "project": {
@@ -486,7 +491,7 @@
   },
   "solutions": {
     "prefix": "<division-solutions>",
-    "body": "<solutions $1>\n\t$0\n<solutions>",
+    "body": "<solutions $1>\n\t$0\n</solutions>",
     "description": "solutions (division)"
   },
   "statement": {

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 // The constants ATTRIBUTES and ELEMENTS contain snippets for completions.  Any element/attribute that
 
+import type { CompletionItem } from "vscode-languageserver-types";
 import { CompletionItems } from "./types";
 
 const suggestCommand = {
@@ -12,7 +13,7 @@ const suggestCommand = {
 export const ATTRIBUTES: CompletionItems = {
   bottom: {
     label: "@bottom",
-    insertText: 'bottom="${1|minor, medium, major, none|}"$0',
+    insertText: 'bottom="${1|minor,medium,major,none|}"$0',
     documentation: "bottom attribute, for side-by-sides",
   },
   cols: {
@@ -43,7 +44,7 @@ export const ATTRIBUTES: CompletionItems = {
   },
   left: {
     label: "@left",
-    insertText: 'left="${1|minor, medium, major, none|}"$0',
+    insertText: 'left="${1|minor,medium,major,none|}"$0',
     documentation: "left border",
   },
   margins: {
@@ -71,19 +72,15 @@ export const ATTRIBUTES: CompletionItems = {
     insertText: 'pause="yes"',
     documentation: "pause attribute, for slides",
   },
-  parse: {
-    label: "@parse",
-    insertText: 'parse="${1|text|}"$0',
-    documentation: 'parse="text" if xi:include-ing code',
-  },
-  randomized: {
-    label: "@randomized",
-    insertText: 'randomized="${1|yes,no|}"$0',
-    documentation: "randomized attribute, for exercises",
+  randomize: {
+    label: "@randomize",
+    insertText: 'randomize="${1|yes,no|}"$0',
+    documentation:
+      "randomize attribute: shuffle the choices of a multiple-choice exercise, or the blocks of a Parsons problem",
   },
   right: {
     label: "@right",
-    insertText: 'right="${1|minor, medium, major, none|}"$0',
+    insertText: 'right="${1|minor,medium,major,none|}"$0',
     documentation: "right attribute, for side-by-sides",
   },
   tag: {
@@ -99,7 +96,7 @@ export const ATTRIBUTES: CompletionItems = {
   },
   top: {
     label: "@top",
-    insertText: 'top="${1|minor, medium, major, none|}"$0',
+    insertText: 'top="${1|minor,medium,major,none|}"$0',
     documentation: "top attribute, for side-by-sides",
   },
   valign: {
@@ -121,12 +118,6 @@ export const ATTRIBUTES: CompletionItems = {
     label: "@workspace",
     insertText: 'workspace="$1"$0',
     documentation: "workspace, for exercise in worksheet (specify in or cm).",
-  },
-  "xi-namespace": {
-    label: "@xmlns:xi",
-    insertText: 'xmlns:xi="http://www.w3.org/2001/XInclude"',
-    documentation:
-      "xinclude namespace: add to top division of xinclude-ed file.",
   },
   "xml:id": {
     label: "@xml:id",
@@ -182,7 +173,7 @@ export const ATTRIBUTES: CompletionItems = {
     label: "@output-filename",
   },
   "deploy-dir": {
-    insertText: 'deploy-dir="${1|text|}"$0',
+    insertText: 'deploy-dir="$1"$0',
     documentation:
       "Optional, no default. Path to subdirectory of deployed site where this target will live. If deploying multiple targets, then this attribute must have a value for it to be deployed.",
     label: "@deploy-dir",
@@ -215,11 +206,6 @@ export const ATTRIBUTES: CompletionItems = {
       "As an attribute on 'project', gives the path to the folder containing the main source file.  As an attribute on a 'target', gives the path to the main source file, relative to the default source folder or path specified in project.",
     label: "@source",
   },
-  stage: {
-    insertText: 'stage="${1:path\\to\\staging\\directory}"$0',
-    documentation: "stage attribute",
-    label: "@stage",
-  },
   xsl: {
     insertText: 'xsl="${1:path\\to\\xsl}"$0',
     documentation: "xsl attribute",
@@ -227,7 +213,7 @@ export const ATTRIBUTES: CompletionItems = {
   },
   // Publication file attributes
   level: {
-    insertText: 'level="${1|0,1,2,3,4,5,6,7,8,9|}"$0',
+    insertText: 'level="${1|0,1,2,3,4,5,6|}"$0',
     documentation: "level attribute, for publication file. ",
     label: "@level",
   },
@@ -243,12 +229,12 @@ export const ATTRIBUTES: CompletionItems = {
   },
 };
 
+// Keyed by element name: completions look a snippet up by the name of an
+// element the schema allows at the cursor, so any other key is never offered
+// (`snippets.test.ts` checks this). A second snippet for the same element goes
+// in EXTRA_ELEMENT_SNIPPETS. `@pretextbook/typing-shortcuts` also looks
+// snippets up by name, for any name an author types to wrap a selection in.
 export const ELEMENTS: CompletionItems = {
-  "?xml": {
-    label: "<?xml...>",
-    insertText: '<?xml version="1.0" encoding="UTF-8"?>',
-    documentation: "XML declaration",
-  },
   activity: {
     label: "<activity>",
     insertText: "<activity>\n\t$0\n</activity>",
@@ -313,6 +299,13 @@ export const ELEMENTS: CompletionItems = {
     label: "<caption>",
     insertText: "<caption>$1</caption>",
     documentation: "caption",
+  },
+  cardsort: {
+    label: "<cardsort>",
+    insertText:
+      "<cardsort>\n\t<match>\n\t\t<premise>$1</premise>\n\t\t<response>$2</response>\n\t</match>\n\t$0\n</cardsort>",
+    documentation:
+      "Card-sort problem: each match pairs one or more premises with a response.",
   },
   cd: {
     label: "<cd>",
@@ -396,11 +389,6 @@ export const ELEMENTS: CompletionItems = {
     insertText:
       '<definition xml:id="def-$1">\n\t<statement>\n\t\t<p>\n\t\t\t$0\n\t\t</p>\n\t</statement>\n</definition>',
     documentation: "definition",
-  },
-  documentation: {
-    label: "<description>",
-    insertText: "<description>\n\t<p>$1\n\t</p>\n</description>$0",
-    documentation: "long description for images",
   },
   dl: {
     label: "<dl>",
@@ -541,34 +529,28 @@ export const ELEMENTS: CompletionItems = {
   match: {
     label: "<match>",
     insertText:
-      '<match order="$1">\n\t<premise>$2</premise>\n\t<response>$3</response>\n</match>\n$0',
-    documentation: "match pair for interactive Matching exercise",
+      "<match>\n\t<premise>$1</premise>\n\t<response>$2</response>\n</match>\n$0",
+    documentation:
+      "match in a card-sort problem: premises and the response they go with",
   },
-  matches: {
-    label: "<matches>",
+  matching: {
+    label: "<matching>",
     insertText:
-      '<matches>\n\t<match order="$1">\n\t\t<premise>$2</premise>\n\t\t<response>$3</response>\n\t</match>\n\t$0\n</matches>',
-    documentation: "Matches for interactive exercise",
+      '<matching>\n\t<premise ref="$2">$1</premise>\n\t$0\n\t<response xml:id="$2">$3</response>\n</matching>',
+    documentation:
+      "Matching problem: premises, then responses. A premise's @ref lists the xml:ids of the responses it matches.",
   },
   md: {
     label: "<md>",
     insertText: "<md>\n\t${1:$TM_SELECTED_TEXT}\n</md>\n$0",
     documentation: "math-display",
   },
-  mdn: {
-    label: "<mdn>",
-    insertText: '<md number="yes">\n\t<mrow>$1 \\\\amp $2</mrow>$0\n</md>',
-    documentation: "math-display (multi-row) numbered",
-  },
+  // Not an element any more (`<md>` replaced it), so completions never offer
+  // it; kept so that wrapping a selection in `me` by name makes an `<md>`.
   me: {
     label: "<me>",
     insertText: "<md>\n\t${1:$TM_SELECTED_TEXT}\n</md>\n$0",
     documentation: "math-equation (<md> is the new markup).",
-  },
-  men: {
-    label: "<men>",
-    insertText: '<md number="yes">\n\t$2\n</md>\n$0',
-    documentation: "math-equation numbered (using new <md> markup).",
   },
   mrow: {
     label: "<mrow>",
@@ -639,8 +621,7 @@ export const ELEMENTS: CompletionItems = {
   },
   program: {
     label: "<program>",
-    insertText:
-      '<program language="$1$">\n\t<input>\n$0\n\t</input>\n</program>',
+    insertText: '<program language="$1">\n\t<code>\n$0\n\t</code>\n</program>',
     documentation: "program (program-like)",
   },
   project: {
@@ -723,7 +704,7 @@ export const ELEMENTS: CompletionItems = {
     insertText: "<seealso>$1</seealso>$0",
     documentation: "see also (index)",
   },
-  shortdocumentation: {
+  shortdescription: {
     label: "<shortdescription>",
     insertText: "<shortdescription>$1</shortdescription>$0",
     documentation: "alt-text short description for images",
@@ -733,6 +714,11 @@ export const ELEMENTS: CompletionItems = {
     insertText: "<sidebyside>\n\t$0\n</sidebyside>",
     documentation: "sidebyside (plain)",
   },
+  slide: {
+    label: "<slide>",
+    insertText: "<slide>\n\t<title>$1</title>\n\t$0\n</slide>",
+    documentation: "slide (for revealjs presentations)",
+  },
   solution: {
     label: "<solution>",
     insertText: "<solution>\n\t<p>\n\t\t$0\n\t</p>\n</solution>",
@@ -740,7 +726,7 @@ export const ELEMENTS: CompletionItems = {
   },
   solutions: {
     label: "<division-solutions>",
-    insertText: "<solutions $1>\n\t$0\n<solutions>",
+    insertText: "<solutions $1>\n\t$0\n</solutions>",
     documentation: "solutions (division)",
   },
   statement: {
@@ -763,7 +749,7 @@ export const ELEMENTS: CompletionItems = {
   subsubsection: {
     label: "<subsubsection>",
     insertText:
-      '<subsubsection xml:id="subsubsec-${1/^\\W*|[\\W|\\s]*|\\W+|\\W*/${1:/downcase}${2:+-}${2:/downcase}${3:/downcase}/gi}">\n\t<title>$1</title>\n\t$0\n</subsubsection>',
+      '<subsubsection xml:id="subsubsec-${1/^\\W*(\\w+)|[\\W|\\s]*(\\w+)|\\W+(\\w*)|\\W*/${1:/downcase}${2:+-}${2:/downcase}${3:/downcase}/gi}">\n\t<title>$1</title>\n\t$0\n</subsubsection>',
     documentation: "subsubsection ",
   },
   table: {
@@ -833,36 +819,9 @@ export const ELEMENTS: CompletionItems = {
       "<webwork>\n\t<pg-code>\n\t\t$0\n\t</pg-code>\n\n\t<statement>\n\t\t<p>\n\t\t\t\n\t\t</p>\n\t</statement>\n</webwork>",
     documentation: "WeBWorK (with pg code)",
   },
-  webworkEmpty: {
-    label: "<webwork />",
-    insertText: "<webwork />",
-    documentation: "WeBWorK (empty)",
-  },
-  "webwork-server": {
-    label: '<webwork source="" />',
-    insertText: '<webwork source="$1" />$0',
-    documentation: "WeBWorK (from server)",
-    sortText: "0",
-  },
   worksheet: {
     label: "<worksheet>",
     insertText: '<worksheet xml:id="ws-$1">\n\t$0\n</worksheet>',
-  },
-  "xi:include": {
-    label: "<xi:xinclude>",
-    insertText: '<xi:include href="$1" />$0',
-    documentation: "XInclude",
-    command: suggestCommand,
-  },
-  "&amp;": {
-    label: "&amp;",
-    insertText: "&amp;",
-    documentation: "ampersand character",
-  },
-  "&lt;": {
-    label: "&lt;",
-    insertText: "&lt;",
-    documentation: "less than character",
   },
   abbr: {
     label: "<abbr>",
@@ -1106,18 +1065,35 @@ type ExtraSnippets = {
 
 type ExtraSnippet = {
   alias: string;
-  parents?: string[];
   label: string;
   insertText: string;
   documentation: string;
   sortText?: string;
-};
+} & (
+  | { parents?: string[]; replaces?: false }
+  // In its parents, the element holds something other than what its usual
+  // snippet inserts, so this snippet is offered there instead of it.
+  | { parents: string[]; replaces: true }
+);
 
 // the EXTRA_ELEMENT_SNIPPETS object is used to add additional snippets that will be added
 // to the completion items for elements.  The `alias` gives the name of the element this snippet can
 // be used in place of.  `parents` is an optional list of elements to further restric the parents the
-// snippet can be used in.
+// snippet can be used in.  With `replaces`, the snippet is the only one offered for `alias` in those
+// parents: the element's own (from ELEMENTS, or the generic one) and the extras offered everywhere
+// are left out there.  The schema's element names don't tell same-named elements apart, so this is
+// where an element whose content depends on its parent gets the right snippet.
 export const EXTRA_ELEMENT_SNIPPETS: ExtraSnippets = {
+  // Only an image's description holds paragraphs; the ones in a notation and
+  // a webwork hold text, and get the generic completion.
+  "description-image": {
+    alias: "description",
+    parents: ["image"],
+    replaces: true,
+    label: "<description>",
+    insertText: "<description>\n\t<p>\n\t\t$1\n\t</p>\n</description>$0",
+    documentation: "long description for images",
+  },
   "exercise-workspace": {
     alias: "exercise",
     parents: ["worksheet"],
@@ -1132,9 +1108,11 @@ export const EXTRA_ELEMENT_SNIPPETS: ExtraSnippets = {
       '<image source="${1:path }">\n\t<shortdescription>${0:}</shortdescription>\n</image>',
     documentation: "image (with source)",
   },
+  // A description list's item begins with its title.
   "li-dl": {
     alias: "li",
     parents: ["dl"],
+    replaces: true,
     label: "<li>",
     insertText: "<li>\n\t<title>$1</title>\n\t<p>\n\t\t$0\n\t</p>\n</li>",
     documentation: "dl list item (w/ title and p)",
@@ -1145,11 +1123,11 @@ export const EXTRA_ELEMENT_SNIPPETS: ExtraSnippets = {
     insertText: "<li>$1</li>$0",
     documentation: "list item (short)",
   },
-  slide: {
-    alias: "subsection",
-    label: "<slide>",
-    insertText: "<slide>\n\t<title>$1</title>\n\t$0\n</slide>",
-    documentation: "slide (for revealjs presentations)",
+  "md-numbered": {
+    alias: "md",
+    label: '<md_number="yes">',
+    insertText: '<md number="yes">\n\t${1:$TM_SELECTED_TEXT}\n</md>\n$0',
+    documentation: "math-display, numbered",
   },
   "task-workspace": {
     alias: "task",
@@ -1160,12 +1138,15 @@ export const EXTRA_ELEMENT_SNIPPETS: ExtraSnippets = {
     documentation: "task (with workspace)",
     sortText: "9",
   },
+  // In text, `<webwork/>` is the WeBWorK logo; a problem goes in an exercise
+  // or a project-like block.
   "webwork-inline": {
     alias: "webwork",
     parents: HoldsText,
+    replaces: true,
     label: "<webwork/>",
     insertText: "<webwork/>$0",
-    documentation: "webwork ",
+    documentation: "WeBWorK logo",
   },
   "webwork-server": {
     alias: "webwork",
@@ -1182,6 +1163,42 @@ export const EXTRA_ELEMENT_SNIPPETS: ExtraSnippets = {
     documentation: "url (empty)",
   },
 };
+
+// XInclude is resolved before validation, so no grammar has `<xi:include>` and
+// the schema never offers it; nor is it in ELEMENTS, whose keys are element
+// names. Its command opens completions again, for the files `href` can name.
+export const XINCLUDE_SNIPPET: CompletionItem = {
+  label: "<xi:include>",
+  insertText: '<xi:include href="$1" />$0',
+  documentation: "XInclude: the contents of another file of the project",
+  command: suggestCommand,
+};
+
+// `<xi:include>` is offered in an element that allows one of these: where a
+// paragraph (so a block), a division, or an exercise may go, or a `<docinfo>`
+// (in `<pretext>`, which holds neither paragraphs nor divisions). No inline
+// element allows any of them.
+export const XINCLUDE_SIBLINGS = [
+  "p",
+  "exercise",
+  "docinfo",
+  "part",
+  "chapter",
+  "section",
+  "subsection",
+  "subsubsection",
+  "paragraphs",
+  "preface",
+  "appendix",
+  "exercises",
+  "solutions",
+  "references",
+  "glossary",
+  "reading-questions",
+  "worksheet",
+  "handout",
+  "slide",
+];
 
 export type DocumentTemplate = {
   label: string;

@@ -1,5 +1,3 @@
-import { CompletionItem } from "vscode-languageserver";
-
 type SpellCheckScope = {
   comments: "Check" | "Ignore";
   inlineMath: "Check" | "Ignore";
@@ -10,18 +8,7 @@ type SpellCheckScope = {
   tags: "Check" | "Ignore";
 };
 
-type CompletionItems = {
-  [key: string]: CompletionItem;
-};
-
-export {
-  CompletionType,
-  CompletionItems,
-  SpellCheckScope,
-  Snippet,
-  Snippets,
-  Project,
-};
+export { CompletionType, SpellCheckScope, Project };
 
 // Set up types:
 export type LabelArray = [string, string, string][];
@@ -40,19 +27,6 @@ export type Target = {
    */
   publication?: string;
 };
-// Types for snippets
-type Snippet = {
-  prefix: string;
-  body: string;
-  description?: string;
-  sort?: string;
-  retrigger?: boolean;
-};
-
-type Snippets = {
-  [key: string]: Snippet;
-};
-
 type CompletionType = "element" | "attribute" | "file" | "ref";
 
 type Project = {

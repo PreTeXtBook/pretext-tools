@@ -16,6 +16,8 @@ import {
   DOCUMENT_TEMPLATES,
   ELEMENTS,
   EXTRA_ELEMENT_SNIPPETS,
+  XINCLUDE_SIBLINGS,
+  XINCLUDE_SNIPPET,
 } from "./constants";
 import {
   getCurrentTag,
@@ -302,9 +304,12 @@ function getElementCompletions(
     return [];
   }
 
+  const replaced = replacedChildren(element);
   const completionItems: CompletionItem[] = [];
   for (const elem of schema.elementChildren[element].elements) {
-    completionItems.push(elementItem(elem, range, ELEMENTS[elem]));
+    if (!replaced.has(elem)) {
+      completionItems.push(elementItem(elem, range, ELEMENTS[elem]));
+    }
   }
 
   completionItems.push({
@@ -317,7 +322,16 @@ function getElementCompletions(
     },
   });
 
-  completionItems.push(...getExtraCompletions(element, range, schema));
+  completionItems.push(
+    ...getExtraCompletions(element, range, schema, replaced),
+  );
+  if (
+    schema.elementChildren[element].elements.some((child) =>
+      XINCLUDE_SIBLINGS.includes(child),
+    )
+  ) {
+    completionItems.push(elementItem("xi:include", range, XINCLUDE_SNIPPET));
+  }
   return completionItems;
 }
 
@@ -424,14 +438,34 @@ function templateItems(range: Range, roots: string[]): CompletionItem[] {
   }));
 }
 
+/**
+ * The children of `element` that an extra snippet with `replaces` stands in
+ * for: there the child holds something other than its usual snippet inserts
+ * (an image's `<description>` holds paragraphs, a `<dl>`'s `<li>` begins with
+ * a title), so only the snippets meant for `element` are offered for it.
+ */
+function replacedChildren(element: string): Set<string> {
+  return new Set(
+    Object.values(EXTRA_ELEMENT_SNIPPETS)
+      .filter((item) => item.replaces && item.parents.includes(element))
+      .map((item) => item.alias),
+  );
+}
+
 function getExtraCompletions(
   element: string,
   range: ReturnType<typeof rangeInLine>,
   schema: CompletionSchema,
+  replaced: Set<string>,
 ): CompletionItem[] {
   const extraCompletions: CompletionItem[] = [];
   for (const item of Object.values(EXTRA_ELEMENT_SNIPPETS)) {
     if (item.parents && !item.parents.includes(element)) {
+      continue;
+    }
+    // An extra offered everywhere (`li-short`) gives way, like the element's
+    // own snippet, to one that replaces them in this parent (`li-dl`).
+    if (!item.parents && replaced.has(item.alias)) {
       continue;
     }
     if (schema.elementChildren[element].elements.includes(item.alias)) {
