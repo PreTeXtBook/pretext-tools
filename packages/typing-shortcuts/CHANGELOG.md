@@ -1,5 +1,13 @@
 # @pretextbook/typing-shortcuts
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [3b7f8d2]
+- Updated dependencies [3b7f8d2]
+  - @pretextbook/completions@0.7.0
+
 ## 0.5.0
 
 ### Minor Changes

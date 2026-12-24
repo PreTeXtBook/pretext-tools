@@ -1,5 +1,15 @@
 # @pretextbook/completions
 
+## 0.7.0
+
+### Minor Changes
+
+- 3b7f8d2: Offer `<xi:include href="" />` where a paragraph, block, division, exercise or `<docinfo>` can go, so modular books get it in `<pretext>`, `<book>`, the front and back matter, divisions and blocks, but not inside paragraphs or other inline elements. Accepting it leaves the caret in `href` and opens completions again, for the project's files. XInclude is not in the PreTeXt grammars, so the schema never offered it.
+
+### Patch Changes
+
+- 3b7f8d2: Fix snippets that inserted markup the current PreTeXt schema rejects: `<program>` holds `<code>` rather than `<input>`, and no longer leaves a stray `$` in its `@language`; `<solutions>` gets its end tag; the choices for `@bottom`, `@top`, `@left` and `@right` no longer insert a leading space; matching problems use `<cardsort>` and `<matching>` in place of `<matches>`, and `<match>` loses its `@order`; `@randomized` is `@randomize`; and a publication's `@level` stops at 6. `<description>` (in an image) and `<shortdescription>` get their snippets, which were filed under the wrong names. Where an element holds something different from what its usual snippet inserts, only the right snippet is offered: an image gets only the `<description>` with a paragraph, a `<dl>` only the `<li>` that begins with a `<title>`, and text only the `<webwork/>` logo, not a whole WeBWorK problem. `EXTRA_ELEMENT_SNIPPETS` entries can set `replaces` to do this. In addition, `<slide>` is offered where a slide can go rather than wherever a subsection can; a numbered `<md>` is offered; and a `<subsubsection>`'s `xml:id` is made from its title the way the other divisions' are. Snippets for elements and attributes the schema no longer has are gone.
+
 ## 0.6.2
 
 ### Patch Changes

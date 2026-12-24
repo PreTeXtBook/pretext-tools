@@ -1,5 +1,12 @@
 # @pretextbook/visual-editor
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [4b516dc]
+  - @pretextbook/format@0.6.3
+
 ## 0.1.7
 
 ### Patch Changes
