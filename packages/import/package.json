@@ -1,6 +1,6 @@
 {
   "name": "@pretextbook/import",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Shared import helpers for converting LaTeX/Markdown/PreTeXt into PreTeXt for VS Code and web apps",
   "author": "Oscar Levin",
   "license": "MIT",
@@ -54,8 +54,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@pretextbook/completions": "^0.7.0",
-    "@pretextbook/format": "^0.6.3",
+    "@pretextbook/completions": "^0.7.1",
+    "@pretextbook/format": "^0.6.4",
     "@pretextbook/latex-pretext": "^0.4.2",
     "@pretextbook/latex-style-pretext": "^0.6.0",
     "@pretextbook/remark-pretext": "^0.7.0",
