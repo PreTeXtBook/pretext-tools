@@ -52,6 +52,68 @@ describe("resolveXIncludes", () => {
   });
 });
 
+describe("resolveXIncludes: locating the include's href", () => {
+  const reader = (p: string) =>
+    p.endsWith("chapter.ptx")
+      ? "<chapter/>"
+      : p.endsWith("other.ptx")
+        ? "<wrong/>"
+        : undefined;
+
+  it.each([
+    [
+      "an XPointer mentioning @href before href",
+      `<xi:include xpointer="xpointer(//p[@href='other.ptx'])" href="chapter.ptx"/>`,
+    ],
+    [
+      "an XPointer mentioning @href after href",
+      `<xi:include href="chapter.ptx" xpointer="xpointer(//p[@href='other.ptx'])"/>`,
+    ],
+    [
+      "a > inside an earlier value",
+      `<xi:include xpointer="xpointer(//p[position()>1])" href="chapter.ptx"/>`,
+    ],
+    [
+      "a /> inside a later value",
+      `<xi:include href="chapter.ptx" xpointer="a/>b"/>`,
+    ],
+    [
+      "a data-href attribute",
+      `<xi:include data-href="other.ptx" href="chapter.ptx"/>`,
+    ],
+    ["single quotes", `<xi:include data-href='other.ptx' href='chapter.ptx'/>`],
+  ])("replaces the whole tag given %s", (_name, tag) => {
+    const resolved = resolveXIncludes(`<book>${tag}</book>`, mainUri, reader);
+    expect(resolved.text).toBe("<book>\n<chapter/>\n</book>");
+    expect(resolved.problems).toEqual([]);
+  });
+
+  it("covers the whole tag when reporting a missing target", () => {
+    const tag = `<xi:include href="nope.ptx" xpointer="xpointer(//p[@href>'other.ptx'])"/>`;
+    const { problems } = resolveXIncludes(`  ${tag}<p/>`, mainUri, reader);
+    expect(problems).toHaveLength(1);
+    expect(problems[0].message).toContain('"nope.ptx"');
+    expect(problems[0]).toMatchObject({ column: 2, length: tag.length });
+  });
+
+  it.each([
+    `<xi:include-other href="other.ptx"/>`,
+    `<xi:include data-href="other.ptx"/>`,
+    `<xi:include xpointer="xpointer(//p[@href='other.ptx'])"/>`,
+  ])("leaves %s alone", (source) => {
+    const resolved = resolveXIncludes(source, mainUri, reader);
+    expect(resolved.text).toBe(source);
+    expect(resolved.problems).toEqual([]);
+  });
+
+  it("does not read an href past its closing quote", () => {
+    const source = `<xi:include href="other.ptx"></xi:include><xi:include href="chapter.ptx"/>`;
+    const resolved = resolveXIncludes(source, mainUri, reader);
+    expect(resolved.text).toContain("<chapter/>");
+    expect(resolved.problems).toEqual([]);
+  });
+});
+
 describe("validateDocument with xi:include", () => {
   it("maps an error in an included file back to that file", () => {
     const source = fs.readFileSync(mainPath, "utf8");

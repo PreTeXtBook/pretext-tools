@@ -40,7 +40,14 @@ export interface ResolvedDocument {
   problems: IncludeProblem[];
 }
 
-const XINCLUDE_RE = /<xi:include\b[^>]*?\bhref\s*=\s*("|')(.*?)\1[^>]*?\/>/;
+/**
+ * Matches a whole self-closing `xi:include` tag, capturing the quote style and
+ * the raw `href` value. Other attributes' quoted values are skipped whole, so
+ * an XPointer that mentions `@href` cannot supply the href and one containing
+ * `>` cannot end the tag.
+ */
+export const XINCLUDE_RE =
+  /<xi:include(?=\s)(?:[^<>"']|"[^"<]*"|'[^'<]*')*?\shref\s*=\s*("|')((?:(?!\1).)*)\1(?:[^<>"']|"[^"<]*"|'[^'<]*')*?\/>/;
 
 /** Default reader backed by Node's `fs` (throws if invoked from the browser build). */
 export function defaultFileReader(): FileReader {

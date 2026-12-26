@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectPretextIncludeTargets,
   expandPretextIncludes,
   findLikelyMainPretextPath,
 } from "./pretext-includes";
@@ -135,5 +136,62 @@ describe("expandPretextIncludes", () => {
     // than re-expanding a.ptx -> b.ptx -> a.ptx ... up to maxDepth.
     expect(expandedCount).toBe(1);
     expect(expandedText).toContain('<xi:include href="a.ptx"/>');
+  });
+});
+
+describe("locating an include's href", () => {
+  const files = (tag: string) => ({
+    "main.ptx": `<book>${tag}</book>`,
+    "chapter.ptx": "<chapter/>",
+    "other.ptx": "<wrong/>",
+  });
+
+  it.each([
+    [
+      "an XPointer mentioning @href before href",
+      `<xi:include xpointer="xpointer(//p[@href='other.ptx'])" href="chapter.ptx"/>`,
+    ],
+    [
+      "an XPointer mentioning @href after href",
+      `<xi:include href="chapter.ptx" xpointer="xpointer(//p[@href='other.ptx'])"/>`,
+    ],
+    [
+      "a > inside an earlier value",
+      `<xi:include xpointer="xpointer(//p[position()>1])" href="chapter.ptx"/>`,
+    ],
+    [
+      "a /> inside a later value",
+      `<xi:include href="chapter.ptx" xpointer="a/>b"/>`,
+    ],
+    [
+      "a data-href before href",
+      `<xi:include data-href="other.ptx" href="chapter.ptx"/>`,
+    ],
+    [
+      "a data-href after href",
+      `<xi:include href='chapter.ptx' data-href='other.ptx'/>`,
+    ],
+  ])("follows the real href given %s", (_name, tag) => {
+    const project = files(tag);
+    const { expandedText, missingIncludes, consumedPaths } =
+      expandPretextIncludes(project["main.ptx"], "main.ptx", project);
+    expect(expandedText).toBe("<book><chapter/></book>");
+    expect(missingIncludes).toEqual([]);
+    expect(consumedPaths).toEqual(["chapter.ptx"]);
+    expect([...collectPretextIncludeTargets(project)]).toEqual(["chapter.ptx"]);
+  });
+
+  it.each([
+    `<xi:include-other href="other.ptx"/>`,
+    `<xi:include data-href="other.ptx"/>`,
+    `<xi:include xpointer="xpointer(//p[@href='other.ptx'])"/>`,
+  ])("leaves %s alone", (tag) => {
+    const project = files(tag);
+    const { expandedText, expandedCount, missingIncludes } =
+      expandPretextIncludes(project["main.ptx"], "main.ptx", project);
+    expect(expandedText).toBe(project["main.ptx"]);
+    expect(expandedCount).toBe(0);
+    expect(missingIncludes).toEqual([]);
+    expect(collectPretextIncludeTargets(project).size).toBe(0);
   });
 });
