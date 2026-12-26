@@ -1,13 +1,13 @@
 import { dirname, isAbsolute, resolve, fileURLToPath } from "./platform";
 import type { FileReader } from "./types";
+import { XINCLUDE_RE } from "./xinclude";
 
 /** Used when a caller doesn't know (or care) how to locate the project's root document(s). */
 const DEFAULT_ROOT_DOCUMENTS = ["main.ptx"];
 
 const XML_ID_RE = /\bxml:id\s*=\s*("|')(.*?)\1/g;
 const LABEL_RE = /\blabel\s*=\s*("|')(.*?)\1/g;
-const XINCLUDE_HREF_RE =
-  /<xi:include\b[^>]*?\bhref\s*=\s*("|')(.*?)\1[^>]*?\/>/g;
+const XINCLUDE_HREF_RE = new RegExp(XINCLUDE_RE, "g");
 
 export function uriToPath(uri: string): string {
   return uri.startsWith("file:") ? fileURLToPath(uri) : uri;

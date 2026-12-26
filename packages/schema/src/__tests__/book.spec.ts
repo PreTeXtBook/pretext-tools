@@ -63,6 +63,59 @@ describe("collectBookReferences", () => {
   });
 });
 
+describe("collectBookReferences: locating an include's href", () => {
+  const idsFor = (includes: string) => {
+    const files: Record<string, string> = {
+      "main.ptx": `<book xml:id="bk">${includes}</book>`,
+      "chapter.ptx": `<chapter xml:id="right"/>`,
+      "other.ptx": `<chapter xml:id="wrong"/>`,
+    };
+    const refs = collectBookReferences(
+      mainUri,
+      (p) => files[path.basename(p)],
+      ["main.ptx"],
+    );
+    return [...refs!.ids.keys()];
+  };
+
+  it.each([
+    [
+      "an XPointer mentioning @href before href",
+      `<xi:include xpointer="xpointer(//p[@href='other.ptx'])" href="chapter.ptx"/>`,
+    ],
+    [
+      "an XPointer mentioning @href after href",
+      `<xi:include href="chapter.ptx" xpointer="xpointer(//p[@href='other.ptx'])"/>`,
+    ],
+    [
+      "a > inside an earlier value",
+      `<xi:include xpointer="xpointer(//p[position()>1])" href="chapter.ptx"/>`,
+    ],
+    [
+      "a > inside a later value",
+      `<xi:include href="chapter.ptx" xpointer="xpointer(//p[position()>1])"/>`,
+    ],
+    [
+      "a data-href attribute",
+      `<xi:include data-href="other.ptx" href="chapter.ptx"/>`,
+    ],
+    [
+      "an element whose name only starts with xi:include",
+      `<xi:include-other href="other.ptx"/><xi:include href="chapter.ptx"/>`,
+    ],
+  ])("follows the real href given %s", (_name, includes) => {
+    expect(idsFor(includes)).toEqual(["bk", "right"]);
+  });
+
+  it("follows every include, across lines and tags", () => {
+    expect(
+      idsFor(
+        `<xi:include\n  href="chapter.ptx"\n/><xi:include href='other.ptx' />`,
+      ),
+    ).toEqual(["bk", "right", "wrong"]);
+  });
+});
+
 describe("validateDocument with caller-supplied rootDocuments", () => {
   it("resolves an xref target declared in a sibling file via a caller-supplied root", () => {
     const source = fs.readFileSync(ch2Path, "utf8");

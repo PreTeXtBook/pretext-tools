@@ -3,7 +3,10 @@
 
 import { dirname, joinPath, normalizePath } from "../project/paths";
 
-const XI_INCLUDE_SOURCE = String.raw`<xi:include\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*\/>`;
+// Matches a whole self-closing tag. Other attributes' quoted values are skipped
+// whole, so an XPointer that mentions `@href` cannot supply the href and one
+// containing `>` cannot end the tag.
+const XI_INCLUDE_SOURCE = String.raw`<xi:include(?=\s)(?:[^<>"']|"[^"<]*"|'[^'<]*')*?\shref\s*=\s*(?:"([^"]+)"|'([^']+)')(?:[^<>"']|"[^"<]*"|'[^'<]*')*?\/>`;
 
 const XI_INCLUDE_RE = new RegExp(XI_INCLUDE_SOURCE, "g");
 
