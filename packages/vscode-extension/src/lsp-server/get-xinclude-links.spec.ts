@@ -43,6 +43,18 @@ describe("getXincludeLinks", () => {
     ).toEqual(["sec/intro.ptx"]);
   });
 
+  it("skips quoted XPointer expressions when locating the href", () => {
+    const text = `<xi:include xpointer="xpointer(//p[@href='other.ptx'])" href="chapter.ptx"/>`;
+    expect(linkedText(text)).toEqual(["chapter.ptx"]);
+    expect(linksFor(text)[0].target).toBe("file:///book/source/chapter.ptx");
+  });
+
+  it("ignores attributes and elements with similar names", () => {
+    const text = `<xi:include data-href="old.ptx" href="chapter.ptx"/>
+      <xi:include-other href="other.ptx"/>`;
+    expect(linkedText(text)).toEqual(["chapter.ptx"]);
+  });
+
   it("finds includes spread across several lines", () => {
     const text = `<pretext>\n  <book>\n    <xi:include\n      href="ch1.ptx"\n    />\n  </book>\n</pretext>`;
     expect(linkedText(text)).toEqual(["ch1.ptx"]);

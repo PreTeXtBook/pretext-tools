@@ -4,9 +4,10 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 /**
  * Matches the start tag of an `xi:include` (under any namespace prefix) that
  * carries an `href`, capturing the quote style and the raw attribute value.
+ * Skip quoted values whole so an XPointer predicate cannot supply the href.
  */
 const XINCLUDE_HREF_RE =
-  /<[A-Za-z_][\w.-]*:include\b[^>]*?\bhref\s*=\s*("|')(.*?)\1/g;
+  /<[A-Za-z_][\w.-]*:include(?=\s)(?:[^<>"']|"[^"<]*"|'[^'<]*')*?\shref\s*=\s*("|')(.*?)\1/g;
 
 /** Regions whose contents are not markup and must not yield links. */
 const IGNORED_REGION_RE = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g;
