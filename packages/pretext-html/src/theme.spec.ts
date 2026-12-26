@@ -77,6 +77,15 @@ async function runBridge(
   window.document.dispatchEvent(
     new window.Event("DOMContentLoaded", { bubbles: true }),
   );
+  // The bridge applies the theme again on `load`, which jsdom fires on its own
+  // schedule — on a slow machine, after a zero-delay timeout. Wait for it, so a
+  // test that counts calls never races it. (The bridge's listener was added
+  // first, so it has run by the time this one fires.)
+  if (window.document.readyState !== "complete") {
+    await new Promise((r) =>
+      window.addEventListener("load", r, { once: true }),
+    );
+  }
   await new Promise((r) => setTimeout(r, 0));
   return { dom, window, calls };
 }

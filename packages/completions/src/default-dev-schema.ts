@@ -67,6 +67,15 @@ export const defaultDevSchema: CompletionSchema = {
     ],
     "attributes": []
   },
+  "accessibility": {
+    "elements": [
+      "epub",
+      "summary"
+    ],
+    "attributes": [
+      "hazards"
+    ]
+  },
   "acknowledgement": {
     "elements": [
       "aside",
@@ -3397,6 +3406,7 @@ export const defaultDevSchema: CompletionSchema = {
   },
   "docinfo": {
     "elements": [
+      "accessibility",
       "asymptote-preamble",
       "author-biographies",
       "blurb",
@@ -3679,6 +3689,13 @@ export const defaultDevSchema: CompletionSchema = {
       "xref"
     ],
     "attributes": []
+  },
+  "epub": {
+    "elements": [],
+    "attributes": [
+      "certifier",
+      "conformance"
+    ]
   },
   "etal": {
     "elements": [],
@@ -10253,6 +10270,10 @@ export const defaultDevSchema: CompletionSchema = {
       "xml:id",
       "xml:lang"
     ]
+  },
+  "summary": {
+    "elements": [],
+    "attributes": []
   },
   "support": {
     "elements": [
