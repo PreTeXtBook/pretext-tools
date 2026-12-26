@@ -1,5 +1,11 @@
 # @pretextbook/completions
 
+## 0.7.1
+
+### Patch Changes
+
+- 9fe3002: Know the new `<accessibility>` element in `<docinfo>`, with its `<summary>` and `<epub>` children, in completions, validation, and the AST types. The formatter keeps a short `<summary>` on one line and reflows a long one, like `<blurb>`.
+
 ## 0.7.0
 
 ### Minor Changes

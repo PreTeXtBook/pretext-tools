@@ -1,5 +1,12 @@
 # @pretextbook/schema
 
+## 0.7.8
+
+### Patch Changes
+
+- 9fe3002: Know the new `<accessibility>` element in `<docinfo>`, with its `<summary>` and `<epub>` children, in completions, validation, and the AST types. The formatter keeps a short `<summary>` on one line and reflows a long one, like `<blurb>`.
+- 68cc9e7: Follow the actual `href` of an `<xi:include>`. Validation could read the wrong file when an `xpointer` mentioned `@href` or the tag had a `data-href`, missed the include when an `xpointer` contained `>`, and took elements such as `<xi:include-other>` for includes.
+
 ## 0.7.7
 
 ### Patch Changes
