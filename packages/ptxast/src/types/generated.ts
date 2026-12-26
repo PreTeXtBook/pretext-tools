@@ -64,6 +64,15 @@ export const ptxSchemaElementChildren = {
     ],
     "attributes": []
   },
+  "accessibility": {
+    "elements": [
+      "epub",
+      "summary"
+    ],
+    "attributes": [
+      "hazards"
+    ]
+  },
   "acknowledgement": {
     "elements": [
       "aside",
@@ -3394,6 +3403,7 @@ export const ptxSchemaElementChildren = {
   },
   "docinfo": {
     "elements": [
+      "accessibility",
       "asymptote-preamble",
       "author-biographies",
       "blurb",
@@ -3676,6 +3686,13 @@ export const ptxSchemaElementChildren = {
       "xref"
     ],
     "attributes": []
+  },
+  "epub": {
+    "elements": [],
+    "attributes": [
+      "certifier",
+      "conformance"
+    ]
   },
   "etal": {
     "elements": [],
@@ -10251,6 +10268,10 @@ export const ptxSchemaElementChildren = {
       "xml:lang"
     ]
   },
+  "summary": {
+    "elements": [],
+    "attributes": []
+  },
   "support": {
     "elements": [
       "abbr",
@@ -11600,6 +11621,7 @@ export const ptxUnmodeledSchemaElementNames = [
   "abbr",
   "abstract",
   "accessed",
+  "accessibility",
   "acknowledgement",
   "acro",
   "ad",
@@ -11692,6 +11714,7 @@ export const ptxUnmodeledSchemaElementNames = [
   "ellipsis",
   "email",
   "entity",
+  "epub",
   "etal",
   "etc",
   "eval",
@@ -11878,6 +11901,7 @@ export const ptxUnmodeledSchemaElementNames = [
   "subslide",
   "suffix",
   "suggestion",
+  "summary",
   "support",
   "swungdash",
   "tag",
@@ -11919,7 +11943,7 @@ export type GeneratedPtxElementName = keyof typeof ptxSchemaElementChildren;
 export type GeneratedPtxCuratedElementName = typeof ptxCuratedElementNames[number];
 export type GeneratedPtxUnmodeledSchemaElementName =
   typeof ptxUnmodeledSchemaElementNames[number];
-export type GeneratedPtxAttributeName = "acc" | "adaptive" | "add-files" | "admit" | "alignat-columns" | "alignment" | "all" | "ansobj" | "answer" | "answer-variable" | "answers-coupled" | "archive" | "aspect" | "attachment" | "authority" | "auto-evaluate" | "autorun" | "axis" | "base" | "bass" | "bottom" | "bps" | "break" | "by" | "calcplot3d" | "case" | "category" | "characters" | "chatcodes" | "circuitjs" | "codelens" | "codetailor" | "codetailor-fallback" | "cols" | "colspan" | "compile-also" | "compiler-args" | "component" | "context" | "continuation" | "copy" | "correct" | "corresponding" | "courseid" | "css" | "dark-mode-enabled" | "data" | "database" | "datafile" | "day" | "decorative" | "default" | "depends" | "design-width" | "desmos" | "detail" | "direction" | "distribution" | "divisional" | "divisions" | "doctest" | "download" | "editable" | "edition" | "element" | "elements" | "empty" | "end" | "evaluator" | "exp" | "experiment-name" | "external" | "extra-compiler-args" | "feedback" | "filename" | "fill" | "finish" | "first" | "form" | "geogebra" | "grade" | "grid" | "groupsize" | "groupwork" | "halign" | "header" | "hide" | "hidecode" | "highlight-lines" | "href" | "iframe" | "include" | "include-automatic" | "indent" | "indentation" | "inline" | "interactive" | "interpreter-args" | "kind" | "label" | "landscape" | "language" | "last" | "latex-name" | "latexsep" | "layout" | "left" | "length" | "line" | "line-numbers" | "linenumbers" | "linker-args" | "listing" | "literal" | "llx" | "lly" | "margin" | "margins" | "marker" | "material" | "mathjax-name" | "max" | "min" | "mode" | "month" | "multiple-correct" | "musescore" | "musescoreuser" | "name" | "ncbi" | "nonzero" | "number" | "numbered" | "obj" | "object" | "octave" | "op" | "order" | "pages" | "params" | "parentheses" | "parser" | "pause" | "pc" | "pck" | "perspective" | "pg-name" | "platform" | "play-at" | "prefix" | "preview" | "primary" | "problem" | "project" | "prompt" | "provisional" | "questions" | "randomize" | "reading" | "reduce" | "ref" | "reset-icon" | "resize-behavior" | "results" | "reuse" | "right" | "root" | "rotate" | "row-headers" | "rows" | "scale" | "scene" | "scope" | "seed" | "series" | "seriescode" | "shelf" | "showspaces" | "sortby" | "source" | "start" | "starting-step" | "string" | "strip" | "submit" | "surface" | "suspended" | "tag" | "text" | "time-limit" | "timelimit" | "timeout" | "timer" | "tolerance" | "top" | "type" | "url" | "use-answer" | "valign" | "valigns" | "value" | "variant" | "version" | "vimeo" | "visibility" | "visible" | "visual" | "width" | "widths" | "worksheet" | "workspace" | "xml:id" | "xml:lang" | "year" | "youtube" | "youtubeplaylist";
+export type GeneratedPtxAttributeName = "acc" | "adaptive" | "add-files" | "admit" | "alignat-columns" | "alignment" | "all" | "ansobj" | "answer" | "answer-variable" | "answers-coupled" | "archive" | "aspect" | "attachment" | "authority" | "auto-evaluate" | "autorun" | "axis" | "base" | "bass" | "bottom" | "bps" | "break" | "by" | "calcplot3d" | "case" | "category" | "certifier" | "characters" | "chatcodes" | "circuitjs" | "codelens" | "codetailor" | "codetailor-fallback" | "cols" | "colspan" | "compile-also" | "compiler-args" | "component" | "conformance" | "context" | "continuation" | "copy" | "correct" | "corresponding" | "courseid" | "css" | "dark-mode-enabled" | "data" | "database" | "datafile" | "day" | "decorative" | "default" | "depends" | "design-width" | "desmos" | "detail" | "direction" | "distribution" | "divisional" | "divisions" | "doctest" | "download" | "editable" | "edition" | "element" | "elements" | "empty" | "end" | "evaluator" | "exp" | "experiment-name" | "external" | "extra-compiler-args" | "feedback" | "filename" | "fill" | "finish" | "first" | "form" | "geogebra" | "grade" | "grid" | "groupsize" | "groupwork" | "halign" | "hazards" | "header" | "hide" | "hidecode" | "highlight-lines" | "href" | "iframe" | "include" | "include-automatic" | "indent" | "indentation" | "inline" | "interactive" | "interpreter-args" | "kind" | "label" | "landscape" | "language" | "last" | "latex-name" | "latexsep" | "layout" | "left" | "length" | "line" | "line-numbers" | "linenumbers" | "linker-args" | "listing" | "literal" | "llx" | "lly" | "margin" | "margins" | "marker" | "material" | "mathjax-name" | "max" | "min" | "mode" | "month" | "multiple-correct" | "musescore" | "musescoreuser" | "name" | "ncbi" | "nonzero" | "number" | "numbered" | "obj" | "object" | "octave" | "op" | "order" | "pages" | "params" | "parentheses" | "parser" | "pause" | "pc" | "pck" | "perspective" | "pg-name" | "platform" | "play-at" | "prefix" | "preview" | "primary" | "problem" | "project" | "prompt" | "provisional" | "questions" | "randomize" | "reading" | "reduce" | "ref" | "reset-icon" | "resize-behavior" | "results" | "reuse" | "right" | "root" | "rotate" | "row-headers" | "rows" | "scale" | "scene" | "scope" | "seed" | "series" | "seriescode" | "shelf" | "showspaces" | "sortby" | "source" | "start" | "starting-step" | "string" | "strip" | "submit" | "surface" | "suspended" | "tag" | "text" | "time-limit" | "timelimit" | "timeout" | "timer" | "tolerance" | "top" | "type" | "url" | "use-answer" | "valign" | "valigns" | "value" | "variant" | "version" | "vimeo" | "visibility" | "visible" | "visual" | "width" | "widths" | "worksheet" | "workspace" | "xml:id" | "xml:lang" | "year" | "youtube" | "youtubeplaylist";
 export type GeneratedPtxChildElementName<
   ElementName extends GeneratedPtxElementName,
 > = (typeof ptxSchemaElementChildren)[ElementName]["elements"][number];

@@ -313,4 +313,6 @@ export const smartParTags = [
   // Prose-like metadata: single line when it fits, reflowed when it does not.
   "blurb",
   "plaintitle",
+  // The accessibility summary in <docinfo><accessibility>: a sentence or two.
+  "summary",
 ];
