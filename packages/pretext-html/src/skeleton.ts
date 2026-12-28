@@ -562,6 +562,9 @@ export function buildSkeleton(
     const structural = path.filter((element) => STRUCTURAL.has(element.name));
     const nearest = structural[structural.length - 1];
     if (!nearest || nearest === division) return;
+    // Anywhere inside a division that is kept whole, the target is on the page
+    // already. Anchoring it would strip the text of the very thing previewed.
+    if (!collapse && path.includes(division)) return;
     if (ancestors.includes(nearest)) {
       // In an ancestor's own content (a chapter introduction, say).
       plan.contentKept.add(nearest);
