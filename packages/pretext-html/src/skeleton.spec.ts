@@ -178,6 +178,41 @@ describe("buildSkeleton", () => {
       <introduction><definition xml:id="intro-def"><statement><p>Intro prose.</p></statement></definition></introduction>`,
   ).replace(`<xref ref="near"/>`, `<xref ref="intro-def"/>`);
 
+  it("leaves the preview's text alone when it refers to a division inside itself", () => {
+    // The target is deeper than the block-numbering level, so anchoring it
+    // would climb to s22 and strip that whole section.
+    const source = DEEP_BOOK.replace(
+      "<p>Filler prose.</p>",
+      `<p>Filler prose, before <xref ref="ss223"/>.</p>`,
+    );
+    for (const id of ["c2", "bk"]) {
+      const { content } = skeletonOf(source, id);
+      for (const text of [
+        "Filler prose",
+        "Elsewhere.",
+        "Counted.",
+        "See ",
+        "After.",
+      ]) {
+        expect(content).toContain(text);
+      }
+    }
+  });
+
+  it("leaves earlier siblings alone when the preview refers to a later one", () => {
+    const source = DEEP_BOOK.replace(
+      `<p>See <xref ref="far"/>`,
+      `<p>See <xref ref="ss223"/>, <xref ref="far"/>`,
+    );
+    const { content } = skeletonOf(source, "s22");
+    for (const text of ["Counted.", "See ", "After."]) {
+      expect(content).toContain(text);
+    }
+    // A target outside the preview is still kept without its prose.
+    expect(content).toContain('xml:id="far"');
+    expect(content).not.toContain("Prose here.");
+  });
+
   it("keeps a target in an ancestor's introduction without stripping the preview", () => {
     const { content } = skeletonOf(INTRO_BOOK, "s22");
     expect(content).toContain('<definition xml:id="intro-def">');
