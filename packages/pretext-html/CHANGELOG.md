@@ -1,5 +1,11 @@
 # @pretextbook/pretext-html
 
+## 0.21.6
+
+### Patch Changes
+
+- 6d07635: Fix a division preview losing its text when it contains a cross-reference to a division inside itself. The target was treated as if it were elsewhere in the document, so its surroundings were kept only for numbering, stripped of prose.
+
 ## 0.21.5
 
 ### Patch Changes
