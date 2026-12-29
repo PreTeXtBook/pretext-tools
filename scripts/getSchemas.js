@@ -8,6 +8,9 @@
 //   PRETEXT_CLI_REF   pretext-cli branch/tag/commit (e.g. v2.54.0)
 //   PRETEXT_CORE_REF  pretext branch/tag/commit (the CLI's CORE_COMMIT)
 // The release workflow does this when it syncs to a new CLI release.
+//
+// To copy unmerged schemas from local checkouts instead of downloading, set
+//   PRETEXT_LOCAL_ROOT  folder that contains `pretext` and `pretext-cli`
 
 import fs from "fs";
 import path from "path";
@@ -18,10 +21,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const outputDir = path.join(__dirname, "..", "packages", "vscode-extension", "assets", "schema");
 
+const localRoot = process.env.PRETEXT_LOCAL_ROOT;
 const cliRef = process.env.PRETEXT_CLI_REF || "refs/heads/main";
 const coreRef = process.env.PRETEXT_CORE_REF || "refs/heads/master";
-const cliBase = `https://raw.githubusercontent.com/PreTeXtBook/pretext-cli/${cliRef}/schema`;
-const coreBase = `https://raw.githubusercontent.com/PreTeXtBook/pretext/${coreRef}/schema`;
+const cliBase = localRoot
+  ? path.resolve(localRoot, "pretext-cli", "schema")
+  : `https://raw.githubusercontent.com/PreTeXtBook/pretext-cli/${cliRef}/schema`;
+const coreBase = localRoot
+  ? path.resolve(localRoot, "pretext", "schema")
+  : `https://raw.githubusercontent.com/PreTeXtBook/pretext/${coreRef}/schema`;
 
 const schemaUrls = [
   `${cliBase}/project-ptx.rng`,
@@ -75,8 +83,13 @@ async function main() {
   for (const url of urls) {
     const filename = path.basename(url);
     const destination = path.join(outputDir, filename);
-    await downloadToFile(url, destination);
-    console.log(`Downloaded ${filename}`);
+    if (localRoot) {
+      fs.copyFileSync(url, destination);
+      console.log(`Copied ${url}`);
+    } else {
+      await downloadToFile(url, destination);
+      console.log(`Downloaded ${filename}`);
+    }
   }
 }
 
