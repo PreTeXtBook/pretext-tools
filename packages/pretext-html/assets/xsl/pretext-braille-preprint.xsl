@@ -452,6 +452,24 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <xsl:text>Tabular material is always implemented using a "linear table format".  A human transcriber may be able to improve small tables, or larger tables that could use multiple pages when embossed, by using a different format.</xsl:text>
             </segment>
         </xsl:if>
+        <!-- [Nemeth Code 2022, 26.4.4] the label of a displayed equation moves -->
+        <!-- to its left, and a transcriber's note, in the words of the sample  -->
+        <!-- note of the Code, says so.  Braille Authority of North America,    -->
+        <!-- "The Nemeth Braille Code for Mathematics and Science Notation,     -->
+        <!-- 2022", https://www.brailleauthority.org/sites/default/files/       -->
+        <!--     2024-02/Nemeth_2022.pdf                                        -->
+        <xsl:if test="//mrow[(@pi:numbered = 'yes') or @tag]">
+            <segment indentation="2">
+                <xsl:text>An identifier printed to the right of an expression is transcribed on the left.</xsl:text>
+            </segment>
+        </xsl:if>
+        <!-- [Nemeth Code 2022, 9.1] a symbol devised for a reference sign -->
+        <!-- that the Code lacks is explained in a transcriber's note      -->
+        <xsl:if test="//mrow[contains(@tag, 'maltese')]">
+            <segment indentation="2">
+                <xsl:text>A Maltese cross identifying an expression is represented by a transcriber-defined shape (dots 4, 1246, 134, 14).</xsl:text>
+            </segment>
+        </xsl:if>
         <!-- process segments and blocks of "brf" -->
         <xsl:apply-templates select="*"/>
     </brf>
@@ -795,6 +813,14 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:apply-templates select="." mode="title-full"/>
     </runin>
     <xsl:apply-templates select="*"/>
+</xsl:template>
+
+<!-- A "gi" is a term, run in to its definition -->
+<xsl:template match="gi">
+    <runin indentation="0" separator="&#x20;">
+        <xsl:apply-templates select="." mode="title-full"/>
+    </runin>
+    <xsl:apply-templates select="*[not(self::title)]"/>
 </xsl:template>
 
 <!-- Titles of blocks can be an entire "segment" if they finish with a  -->
@@ -1162,6 +1188,11 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <xsl:apply-templates select="." mode="title-full"/>
             </xsl:when>
         </xsl:choose>
+        <!-- an optional title runs in too, after the marker -->
+        <xsl:if test="title and not(parent::dl)">
+            <xsl:text> </xsl:text>
+            <xsl:apply-templates select="." mode="title-full"/>
+        </xsl:if>
     </runin>
     <xsl:choose>
         <!-- A structured list item carries paragraphs, or other   -->
@@ -1460,14 +1491,6 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <xsl:template match="pretext">
     <xsl:text>PreTeXt</xsl:text>
-</xsl:template>
-
-<xsl:template match="tex">
-    <xsl:text>TeX</xsl:text>
-</xsl:template>
-
-<xsl:template match="latex">
-    <xsl:text>LaTeX</xsl:text>
 </xsl:template>
 
 <!-- static, all "webwork" as problems are gone -->
@@ -1858,6 +1881,53 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:apply-templates select="." mode="number"/>
 </xsl:template>
 
+<!-- The number of a one-line "md" is the number of its "mrow", which -->
+<!-- the meld puts inside "math-original".                            -->
+<xsl:template match="md[@pi:authored-one-line]" mode="serial-number">
+    <xsl:apply-templates select="math-original/mrow" mode="serial-number"/>
+</xsl:template>
+
+<!-- A local tag on display mathematics takes the place of a number.    -->
+<!-- The target of a cross-reference to a one-line "md" is the "md",    -->
+<!-- and the meld puts "math-original" between the "md" and its "mrow". -->
+<xsl:template match="mrow[@tag]" mode="xref-number">
+    <xsl:apply-templates select="@tag" mode="tag-symbol"/>
+</xsl:template>
+
+<xsl:template match="md[@pi:authored-one-line and math-original/mrow/@tag]" mode="xref-number">
+    <xsl:apply-templates select="math-original/mrow/@tag" mode="tag-symbol"/>
+</xsl:template>
+
+<!-- The symbols of a local tag, as print text that liblouis translates -->
+<!-- to UEB: asterisk 5-35, dagger 4-6-1456, double dagger 4-6-12456,   -->
+<!-- number sign 456-1456.  A "star" is shorthand for the typographic   -->
+<!-- asterisk, as in the label of a display.  The Maltese cross is the  -->
+<!-- transcriber-defined shape of the label of a display, braille cells -->
+<!-- that liblouis copies unchanged, since a devised shape is used in   -->
+<!-- every context [Nemeth Code 2022, 9.1], a sentence of the errata    -->
+<!-- approved August 2024.  The Nemeth Code is cited in full at the     -->
+<!-- transcriber's notes.                                               -->
+<xsl:template name="tag-star">
+    <xsl:text>*</xsl:text>
+</xsl:template>
+
+<xsl:template name="tag-dagger">
+    <xsl:text>&#x2020;</xsl:text>
+</xsl:template>
+
+<xsl:template name="tag-daggerdbl">
+    <xsl:text>&#x2021;</xsl:text>
+</xsl:template>
+
+<xsl:template name="tag-hash">
+    <xsl:text>#</xsl:text>
+</xsl:template>
+
+<!-- dots 4, 1246, 134, 14 -->
+<xsl:template name="tag-maltese">
+    <xsl:text>&#x2808;&#x282B;&#x280D;&#x2809;</xsl:text>
+</xsl:template>
+
 <!-- Nothing much to be done, we just -->
 <!-- xerox the text representation    -->
 <xsl:template match="*" mode="xref-link">
@@ -2031,22 +2101,20 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <!-- build up full program text so we can apply sanitize-text to entire blob -->
     <!-- and thus allow relative indentation for preamble/code/postamble         -->
     <xsl:variable name="program-text">
-        <xsl:variable name="program-text">
-            <xsl:if test="preamble[not(@visible = 'no')]">
-                <xsl:call-template name="substring-before-last">
-                    <xsl:with-param name="input" select="preamble" />
-                    <xsl:with-param name="substr" select="'&#xA;'" />
-                </xsl:call-template>
-            </xsl:if>
+        <xsl:if test="preamble[not(@visible = 'no')]">
             <xsl:call-template name="substring-before-last">
-                <xsl:with-param name="input" select="code" />
+                <xsl:with-param name="input" select="preamble" />
                 <xsl:with-param name="substr" select="'&#xA;'" />
             </xsl:call-template>
-            <xsl:text>&#xA;</xsl:text>
-            <xsl:if test="postamble[not(@visible = 'no')]">
-                <xsl:value-of select="substring-after(postamble,'&#xA;')" />
-            </xsl:if>
-        </xsl:variable>
+        </xsl:if>
+        <xsl:call-template name="substring-before-last">
+            <xsl:with-param name="input" select="code" />
+            <xsl:with-param name="substr" select="'&#xA;'" />
+        </xsl:call-template>
+        <xsl:text>&#xA;</xsl:text>
+        <xsl:if test="postamble[not(@visible = 'no')]">
+            <xsl:value-of select="substring-after(postamble,'&#xA;')" />
+        </xsl:if>
     </xsl:variable>
     <block breakable="no">
         <xsl:call-template name="braille-source-code">
@@ -2059,8 +2127,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </block>
 </xsl:template>
 
-<!-- For a "console" session, we work hardest on the "input", pulling in -->
-<!-- a preceding prompt, and considering the possibility of no "output". -->
+<!-- For a "console" session, we work hardest on the "input", which      -->
+<!-- includes its prompts, considering the possibility of no "output".   -->
 <!-- For "output", if extant, we provide necessary separators.           -->
 
 <xsl:template match="console">
@@ -2073,13 +2141,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <xsl:template match="console/input">
     <xsl:variable name="console-input">
-        <!-- prompt first, if provided; author provides -->
-        <!-- any space that prompt would create         -->
-        <xsl:value-of select="preceding-sibling::*[1][self::prompt]"/>
-        <!-- remainder of the input -->
-        <xsl:call-template name="sanitize-text">
-            <xsl:with-param name="text" select="."/>
-        </xsl:call-template>
+        <xsl:apply-templates select="." mode="text-with-prompts"/>
     </xsl:variable>
     <!-- now feed to braille-ification -->
     <xsl:call-template name="braille-source-code">
@@ -2355,7 +2417,9 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- phonomark, copyleft, servicemark, ldblbracket, rdblbracket, swungdash, permille, solidus: lack liblouis translations, so common's versions emit an accurate unimplemented-character warning (move a character up as it is implemented) -->
 <!-- q, sq, dblbrackets, angles: groupings of the characters above -->
 <!-- xref: xref-number and xref-link defined above -->
+<!-- tex, latex, xetex, xelatex, prefigure: pure text in common -->
 <!-- today, timeofday: pure text in common -->
+<!-- pi:localize: manufactured during assembly, a localized word in common -->
 <!-- ad, am, bc, ca, eg, etal, etc, ie, nb, pm, ps, vs, viz: Latin abbreviations, defined as text in common -->
 <!-- title, subtitle, shorttitle, plaintitle, creator, origins: killed in common as metadata -->
 <!-- caption: killed in common as metadata -->
@@ -2450,7 +2514,9 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         self::phonomark or self::copyleft or self::servicemark or self::ldblbracket or self::rdblbracket or self::swungdash or self::permille or self::solidus or
         self::q or self::sq or self::dblbrackets or self::angles or
         self::xref or
+        self::tex or self::latex or self::xetex or self::xelatex or self::prefigure[not(node())] or
         self::today or self::timeofday or
+        self::pi:localize or
         self::ad or self::am or self::bc or self::ca or self::eg or self::etal or self::etc or self::ie or self::nb or self::pm or self::ps or self::vs or self::viz or
         self::title or self::subtitle or self::shorttitle or self::plaintitle or self::creator or self::origins or
         self::caption or

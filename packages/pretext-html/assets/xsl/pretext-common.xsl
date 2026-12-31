@@ -119,11 +119,12 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- basically an abstract implementation   -->
 <xsl:variable name="chunk-level" select="number(0)"/>
 
-<!-- The pre-processing stylesheet ("pretext-assembly.xsl") guarantees   -->
-<!-- a root "pretext" element with a valid @xml:lang, even if it is the  -->
-<!-- default "en-US".                                                    -->
+<!-- The pre-processing stylesheet ("pretext-assembly.xsl") guarantees  -->
+<!-- a root "pretext" element with a language that has a localization,  -->
+<!-- even if it is the default "en-US", in @pi:locale-lang.  The root's -->
+<!-- @xml:lang may name a language with no localization.                -->
 <xsl:variable name="document-language">
-    <xsl:value-of select="$root/@xml:lang"/>
+    <xsl:value-of select="$root/@pi:locale-lang"/>
 </xsl:variable>
 
 <!-- An author may elect to place a unique string into   -->
@@ -614,7 +615,7 @@ Book (with parts), "section" at level 3
 </xsl:template>
 
 <!-- Front matter divisions are only in book, and always at chapter level -->
-<xsl:template match="acknowledgement|foreword|preface" mode="division-name">
+<xsl:template match="frontmatter/colophon|biography|dedication|acknowledgement|foreword|preface" mode="division-name">
     <xsl:text>chapter</xsl:text>
 </xsl:template>
 
@@ -1076,86 +1077,52 @@ Book (with parts), "section" at level 3
     <xsl:text>&#xa;</xsl:text>
 </xsl:template>
 
-<!-- We convert a token into the LaTeX for a symbol     -->
-<!-- for use as a local tag. Since we need this to work -->
-<!-- in MathJax, we need symbols that are available in  -->
-<!-- its limited set of supported commands.  Generally, -->
-<!-- AMSMath symbols are the best description.  See     -->
-<!-- http://docs.mathjax.org/en/latest/tex.html         -->
-<!--     #supported-latex-commands                      -->
-<!-- Note: \tag{} expects text mode                     -->
-<!-- More? \checkmark, \bullet?                         -->
-<!-- TODO: if some text symbols are used, perhaps from  -->
-<!-- the textcomp package, then math delimiters will    -->
-<!-- move down into the "when" parts of the "choose"    -->
+<!-- The symbol of a local tag.  A value of @tag is the name of a symbol, -->
+<!-- perhaps after "d" or "t" for two or three copies; "dagger" and       -->
+<!-- "daggerdbl" are names themselves.  Each conversion supplies the five -->
+<!-- symbols, as text or as elements, in the named templates "tag-star",  -->
+<!-- "tag-dagger", "tag-daggerdbl", "tag-hash" and "tag-maltese".  A      -->
+<!-- symbol goes in the text of a cross-reference, and in a \tag{} of     -->
+<!-- LaTeX or MathJax, which expects text mode.                           -->
+<!-- More? \checkmark, \bullet?                                           -->
 <xsl:template match="@tag" mode="tag-symbol">
-    <xsl:choose>
-        <!-- Stars -->
-        <xsl:when test=". = 'star'">
-            <xsl:call-template name="tag-star"/>
-        </xsl:when>
-        <xsl:when test=". = 'dstar'">
-            <xsl:call-template name="tag-star"/>
-            <xsl:call-template name="tag-star"/>
-        </xsl:when>
-        <xsl:when test=". = 'tstar'">
-            <xsl:call-template name="tag-star"/>
-            <xsl:call-template name="tag-star"/>
-            <xsl:call-template name="tag-star"/>
-        </xsl:when>
-        <!-- Dagger -->
-        <xsl:when test=". = 'dagger'">
-            <xsl:call-template name="tag-dagger"/>
-        </xsl:when>
-        <xsl:when test=". = 'ddagger'">
-            <xsl:call-template name="tag-dagger"/>
-            <xsl:call-template name="tag-dagger"/>
-        </xsl:when>
-        <xsl:when test=". = 'tdagger'">
-            <xsl:call-template name="tag-dagger"/>
-            <xsl:call-template name="tag-dagger"/>
-            <xsl:call-template name="tag-dagger"/>
-        </xsl:when>
-        <!-- Double Dagger -->
-        <xsl:when test=". = 'daggerdbl'">
-            <xsl:call-template name="tag-daggerdbl"/>
-        </xsl:when>
-        <xsl:when test=". = 'ddaggerdbl'">
-            <xsl:call-template name="tag-daggerdbl"/>
-            <xsl:call-template name="tag-daggerdbl"/>
-        </xsl:when>
-        <xsl:when test=". = 'tdaggerdbl'">
-            <xsl:call-template name="tag-daggerdbl"/>
-            <xsl:call-template name="tag-daggerdbl"/>
-            <xsl:call-template name="tag-daggerdbl"/>
-        </xsl:when>
-        <!-- Hash -->
-        <xsl:when test=". = 'hash'">
-            <xsl:call-template name="tag-hash"/>
-        </xsl:when>
-        <xsl:when test=". = 'dhash'">
-            <xsl:call-template name="tag-hash"/>
-            <xsl:call-template name="tag-hash"/>
-        </xsl:when>
-        <xsl:when test=". = 'thash'">
-            <xsl:call-template name="tag-hash"/>
-            <xsl:call-template name="tag-hash"/>
-            <xsl:call-template name="tag-hash"/>
-        </xsl:when>
-        <!-- Maltese -->
-        <xsl:when test=". = 'maltese'">
-            <xsl:call-template name="tag-maltese"/>
-        </xsl:when>
-        <xsl:when test=". = 'dmaltese'">
-            <xsl:call-template name="tag-maltese"/>
-            <xsl:call-template name="tag-maltese"/>
-        </xsl:when>
-        <xsl:when test=". = 'tmaltese'">
-            <xsl:call-template name="tag-maltese"/>
-            <xsl:call-template name="tag-maltese"/>
-            <xsl:call-template name="tag-maltese"/>
-        </xsl:when>
-    </xsl:choose>
+    <xsl:variable name="name">
+        <xsl:choose>
+            <xsl:when test="contains('|star|dagger|daggerdbl|hash|maltese|', concat('|', ., '|'))">
+                <xsl:value-of select="."/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:value-of select="substring(., 2)"/>
+            </xsl:otherwise>
+        </xsl:choose>
+    </xsl:variable>
+    <xsl:variable name="symbol">
+        <xsl:choose>
+            <xsl:when test="$name = 'star'">
+                <xsl:call-template name="tag-star"/>
+            </xsl:when>
+            <xsl:when test="$name = 'dagger'">
+                <xsl:call-template name="tag-dagger"/>
+            </xsl:when>
+            <xsl:when test="$name = 'daggerdbl'">
+                <xsl:call-template name="tag-daggerdbl"/>
+            </xsl:when>
+            <xsl:when test="$name = 'hash'">
+                <xsl:call-template name="tag-hash"/>
+            </xsl:when>
+            <xsl:when test="$name = 'maltese'">
+                <xsl:call-template name="tag-maltese"/>
+            </xsl:when>
+        </xsl:choose>
+    </xsl:variable>
+    <xsl:copy-of select="$symbol"/>
+    <!-- a second copy for "d" and "t", a third for "t" -->
+    <xsl:if test="not($name = .)">
+        <xsl:copy-of select="$symbol"/>
+    </xsl:if>
+    <xsl:if test="starts-with(., 't')">
+        <xsl:copy-of select="$symbol"/>
+    </xsl:if>
 </xsl:template>
 
 <!-- ####################### -->
@@ -1670,6 +1637,27 @@ Book (with parts), "section" at level 3
     </xsl:choose>
 </xsl:template>
 
+<!-- The full text of an "input", for a conversion that does not style  -->
+<!-- a prompt differently than the rest of a line.  The first line      -->
+<!-- begins with the prompt, and every later line, even a blank one,    -->
+<!-- begins with the continuation.  The last line ends with a newline.  -->
+<xsl:template match="console/input" mode="text-with-prompts">
+    <xsl:variable name="sanitized-text">
+        <xsl:call-template name="sanitize-text">
+            <xsl:with-param name="text" select="."/>
+        </xsl:call-template>
+    </xsl:variable>
+    <xsl:apply-templates select="." mode="determine-console-prompt"/>
+    <xsl:value-of select="substring-before($sanitized-text, '&#xa;')"/>
+    <xsl:text>&#xa;</xsl:text>
+    <xsl:call-template name="add-indentation">
+        <xsl:with-param name="text" select="substring-after($sanitized-text, '&#xa;')"/>
+        <xsl:with-param name="indent">
+            <xsl:apply-templates select="." mode="determine-console-continuation"/>
+        </xsl:with-param>
+    </xsl:call-template>
+</xsl:template>
+
 <!-- ################# -->
 <!-- Preformatted Text -->
 <!-- ################# -->
@@ -2004,9 +1992,23 @@ Book (with parts), "section" at level 3
                     </xsl:otherwise>
                 </xsl:choose>
             </xsl:variable>
+            <!-- Index and notation elements are invisible, so a run of index    -->
+            <!-- and notation elements with whitespace on both sides needs only  -->
+            <!-- one of the two.  The whitespace before the run goes, so in      -->
+            <!-- LaTeX each "\index" sits tight against the word before it;      -->
+            <!-- LaTeX keeps both spaces around two or more "\index" written     -->
+            <!-- between spaces.  The variable below is the first node after a   -->
+            <!-- run that starts right after the current text node, passing over -->
+            <!-- whitespace between members of the run.                          -->
+            <xsl:variable name="after-index-run" select="following-sibling::node()[1][self::idx|self::notation]/following-sibling::node()[not(self::idx|self::notation) and not(self::text()[normalize-space() = ''][following-sibling::node()[1][self::idx|self::notation]])][1]"/>
             <xsl:variable name="back-cleaned">
                 <xsl:choose>
                     <xsl:when test="not(following-sibling::node()[self::*|self::text()])  or following-sibling::node()[self::*|self::text()][1][self::md|self::cd|self::pre|self::ol/parent::p|self::ul/parent::p|self::dl/parent::p]">
+                        <xsl:call-template name="strip-trailing-whitespace">
+                            <xsl:with-param name="text" select="$front-cleaned" />
+                        </xsl:call-template>
+                    </xsl:when>
+                    <xsl:when test="$after-index-run/self::text() and (translate(substring($after-index-run, 1, 1), '&#x20;&#x9;&#xa;&#xd;', '') = '')">
                         <xsl:call-template name="strip-trailing-whitespace">
                             <xsl:with-param name="text" select="$front-cleaned" />
                         </xsl:call-template>
@@ -2791,8 +2793,11 @@ Book (with parts), "section" at level 3
 <!-- these devices should not be in a title anyway          -->
 <!-- N.B. this would be a place to do some crude            -->
 <!-- substitutions, such as "\delta" -> "δ" (U+03B4)        -->
+<!-- When a conversion moves punctuation from the text      -->
+<!-- following into the mathematics, it is added here       -->
 <xsl:template match="m" mode="plain-title-edit">
     <xsl:value-of select="."/>
+    <xsl:apply-templates select="." mode="get-clause-punctuation-mark"/>
 </xsl:template>
 
 <!-- We do not wrap an "c" element as part of a plain title -->
@@ -2807,18 +2812,32 @@ Book (with parts), "section" at level 3
 
 <xsl:template match="q" mode="plain-title-edit">
     <xsl:text>"</xsl:text>
-    <xsl:apply-templates/>
+    <xsl:apply-templates select="node()[not(self::fn)]" mode="plain-title-edit"/>
     <xsl:text>"</xsl:text>
 </xsl:template>
 
 <xsl:template match="sq" mode="plain-title-edit">
     <xsl:text>'</xsl:text>
-    <xsl:apply-templates/>
+    <xsl:apply-templates select="node()[not(self::fn)]" mode="plain-title-edit"/>
     <xsl:text>'</xsl:text>
 </xsl:template>
 
-<!-- Return processing to defaults for most elements of titles -->
-<xsl:template match="node()" mode="plain-title-edit">
+<!-- Elements whose only effect is on the appearance of their -->
+<!-- content, which may be mathematics, or another of these   -->
+<xsl:template match="em|term|alert|foreign|pubtitle|delete|insert|stale" mode="plain-title-edit">
+    <xsl:apply-templates select="node()[not(self::fn)]" mode="plain-title-edit"/>
+</xsl:template>
+
+<!-- Any other element has its usual result for a conversion, but -->
+<!-- as a string, so without the markup, such as an HTML "abbr"   -->
+<xsl:template match="*" mode="plain-title-edit">
+    <xsl:variable name="result">
+        <xsl:apply-templates select="."/>
+    </xsl:variable>
+    <xsl:value-of select="$result"/>
+</xsl:template>
+
+<xsl:template match="text()" mode="plain-title-edit">
     <xsl:apply-templates select="."/>
 </xsl:template>
 
@@ -2961,10 +2980,10 @@ Book (with parts), "section" at level 3
 <!--       is handled as in case 1, relative to the available width       -->
 <!--       where it sits.                                                 -->
 <!--                                                                      -->
-<!-- Entirely similar for jsxgraph, audio, video, interactive and slate,  -->
+<!-- Entirely similar for audio, video, interactive and slate,            -->
 <!-- but we do not consult default *image* width in docinfo               -->
 
-<xsl:template match="image[not(&SBS-LAYOUT-FILTER;)]|audio[not(&SBS-LAYOUT-FILTER;)]|video[not(&SBS-LAYOUT-FILTER;)]|jsxgraph[not(&SBS-LAYOUT-FILTER;)]|interactive[not(&SBS-LAYOUT-FILTER;)]|slate[not(&SBS-LAYOUT-FILTER;)]" mode="get-width-percentage">
+<xsl:template match="image[not(&SBS-LAYOUT-FILTER;)]|audio[not(&SBS-LAYOUT-FILTER;)]|video[not(&SBS-LAYOUT-FILTER;)]|interactive[not(&SBS-LAYOUT-FILTER;)]|slate[not(&SBS-LAYOUT-FILTER;)]" mode="get-width-percentage">
     <!-- find it first -->
     <xsl:variable name="raw-width">
         <xsl:choose>
@@ -3025,7 +3044,7 @@ Book (with parts), "section" at level 3
 <!-- Widths from sidebyside layouts have been error-checked as input    -->
 
 <!-- a panel of a sidebyside, or the content of a stack or figure panel -->
-<xsl:template match="audio[&SBS-LAYOUT-FILTER;]|video[&SBS-LAYOUT-FILTER;]|jsxgraph[&SBS-LAYOUT-FILTER;]|interactive[&SBS-LAYOUT-FILTER;]|slate[&SBS-LAYOUT-FILTER;]|image[asymptote and (&SBS-LAYOUT-FILTER;)]|image[sageplot and (&SBS-LAYOUT-FILTER;)]" mode="get-width-percentage">
+<xsl:template match="audio[&SBS-LAYOUT-FILTER;]|video[&SBS-LAYOUT-FILTER;]|interactive[&SBS-LAYOUT-FILTER;]|slate[&SBS-LAYOUT-FILTER;]|image[asymptote and (&SBS-LAYOUT-FILTER;)]|image[sageplot and (&SBS-LAYOUT-FILTER;)]" mode="get-width-percentage">
     <!-- in a side-by-side, get layout, locate in layout -->
     <!-- and get width.  The layout-parameters template  -->
     <!-- will analyze an enclosing sbsgroup              -->
@@ -3051,7 +3070,7 @@ Book (with parts), "section" at level 3
 <!-- Input:  "width:height", or decimal width/height -->
 <!-- Return: real number as fraction width/height    -->
 <!-- Totally blank means nothing could be determined -->
-<xsl:template match="slate|interactive|jsxgraph|audio|video|image[asymptote]|image[sageplot]" mode="get-aspect-ratio">
+<xsl:template match="slate|interactive|audio|video|image[asymptote]|image[sageplot]" mode="get-aspect-ratio">
     <xsl:param name="default-aspect" select="''" />
 
     <!-- look to element first, then to supplied default          -->
@@ -3388,6 +3407,16 @@ Book (with parts), "section" at level 3
 
 <xsl:template match="*" mode="ambient-language">
     <xsl:value-of select="ancestor-or-self::*[@pi:locale-lang][1]/@pi:locale-lang"/>
+</xsl:template>
+
+<!-- The language the content is written in, which an author       -->
+<!-- declares with @xml:lang, is the nearest @xml:lang up the      -->
+<!-- tree.  This language may have no localization, and then       -->
+<!-- differs from the "ambient-language", which supplies the names -->
+<!-- PreTeXt generates.  At worst, we get the @xml:lang of the     -->
+<!-- "pretext" element, which assembly always supplies.            -->
+<xsl:template match="*" mode="declared-language">
+    <xsl:value-of select="ancestor-or-self::*[@xml:lang][1]/@xml:lang"/>
 </xsl:template>
 
 <!-- Language direction -->
@@ -6581,8 +6610,11 @@ Book (with parts), "section" at level 3
                 </xsl:variable>
                 <!-- lowercase first letter of primary sort key    -->
                 <!-- used later to group items by letter in output -->
+                <!-- Leading whitespace is never the letter: math  -->
+                <!-- rendered as MathML begins with a newline, and -->
+                <!-- the letter becomes part of an HTML id         -->
                 <xsl:attribute name="letter">
-                    <xsl:value-of select="translate(substring($letter-content,1,1), &UPPERCASE;, &LOWERCASE;)"/>
+                    <xsl:value-of select="translate(substring(normalize-space($letter-content),1,1), &UPPERCASE;, &LOWERCASE;)"/>
                 </xsl:attribute>
                 <xsl:choose>
                     <!-- simple mixed-content first, no structure -->
@@ -7263,6 +7295,16 @@ Book (with parts), "section" at level 3
      <xsl:text>[[[BEGINLIST]]]</xsl:text>
  </xsl:template>
 
+<xsl:template match="*" mode="list-of-heading">
+     <xsl:message>PTX:BUG:   the modal "list-of-heading" template needs an implementation in the current conversion</xsl:message>
+     <xsl:text>[[[LISTHEADING]]]</xsl:text>
+ </xsl:template>
+
+<xsl:template match="*" mode="list-of-element">
+     <xsl:message>PTX:BUG:   the modal "list-of-element" template needs an implementation in the current conversion</xsl:message>
+     <xsl:text>[[[LISTELEMENT]]]</xsl:text>
+ </xsl:template>
+
 <xsl:template name="list-of-end">
      <xsl:message>PTX:BUG:   the "list-of-end" template needs an implementation in the current conversion</xsl:message>
      <xsl:text>[[[ENDLIST]]]</xsl:text>
@@ -7278,9 +7320,11 @@ Book (with parts), "section" at level 3
 <!-- other packages. Blank means not explicitly supported.    -->
 <!-- Alphabetical by type.                                    -->
 
-<!-- Prism: -->
-<!-- Last reviewed 2020-10-21                        -->
-<!-- 2020-10-21: Cutover from Google Code Prettifier -->
+<!-- HTML highlight (Runestone): -->
+<!-- Names of the languages Runestone's code highlighter knows,   -->
+<!-- as listed in its  runestone/codehighlight/js/languages.js .  -->
+<!-- It colors HTML output with the grammars and colors of the    -->
+<!-- ActiveCode editor.  Last reviewed 2026-12-18                 -->
 
 <!-- Listings: -->
 <!-- Last reviewed carefully: 2014/06/28           -->
@@ -7298,48 +7342,49 @@ Book (with parts), "section" at level 3
 <!-- Our strings (@name) are always all-lowercase, no symbols, no punctuation -->
 <xsl:variable name="programming-language-rtf">
     <!-- Procedural -->
-    <language name="basic"      active=""            listings="Basic"            prism="basic"/>
-    <language name="c"          active="c"           listings="C"                prism="c"/>
-    <language name="cpp"        active="cpp"         listings="C++"              prism="cpp"/>
+    <language name="basic"      active=""            listings="Basic"            html-highlight=""/>
+    <language name="c"          active="c"           listings="C"                html-highlight="cpp"/>
+    <language name="cpp"        active="cpp"         listings="C++"              html-highlight="cpp"/>
     <!-- using Python as a closest match for now in listings. -->
-    <language name="gdscript"   active="gdscript"    listings="Python"           prism="gdscript"/>
-    <language name="go"         active=""            listings="C"                prism="go"/>
-    <language name="java"       active="java"        listings="Java"             prism="java"/>
-    <language name="javascript" active="javascript"  listings=""                 prism="javascript"/>
-    <language name="kotlin"     active="kotlin"      listings=""                 prism="kotlin"/>
-    <language name="lua"        active=""            listings="Lua"              prism="lua"/>
-    <language name="pascal"     active=""            listings="Pascal"           prism="pascal"/>
-    <language name="perl"       active=""            listings="Perl"             prism="perl"/>
-    <language name="python"     active="python"      listings="Python"           prism="py"/>
-    <language name="python3"    active="python3"     listings="Python"           prism="py"/>
-    <language name="r"          active=""            listings="R"                prism="r"/>
-    <language name="s"          active=""            listings="S"                prism="s"/>
-    <language name="sas"        active=""            listings="SAS"              prism="s"/>
-    <language name="sage"       active=""            listings="Python"           prism="py"/>
-    <language name="splus"      active=""            listings="[Plus]S"          prism="s"/>
-    <language name="vbasic"     active=""            listings="[Visual]Basic"    prism="visual-basic"/>
-    <language name="vbscript"   active=""            listings="VBscript"         prism="visual-basic"/>
+    <language name="gdscript"   active="gdscript"    listings="Python"           html-highlight="gdscript"/>
+    <language name="go"         active=""            listings="C"                html-highlight="go"/>
+    <language name="java"       active="java"        listings="Java"             html-highlight="java"/>
+    <language name="javascript" active="javascript"  listings=""                 html-highlight="javascript"/>
+    <language name="kotlin"     active="kotlin"      listings=""                 html-highlight="kotlin"/>
+    <language name="lua"        active=""            listings="Lua"              html-highlight="lua"/>
+    <language name="pascal"     active=""            listings="Pascal"           html-highlight="pascal"/>
+    <language name="perl"       active=""            listings="Perl"             html-highlight="perl"/>
+    <language name="python"     active="python"      listings="Python"           html-highlight="python"/>
+    <language name="python3"    active="python3"     listings="Python"           html-highlight="python"/>
+    <language name="r"          active=""            listings="R"                html-highlight="r"/>
+    <language name="s"          active=""            listings="S"                html-highlight="r"/>
+    <language name="sas"        active=""            listings="SAS"              html-highlight="sas"/>
+    <language name="sage"       active=""            listings="Python"           html-highlight="python"/>
+    <language name="splus"      active=""            listings="[Plus]S"          html-highlight="r"/>
+    <language name="vbasic"     active=""            listings="[Visual]Basic"    html-highlight="vb"/>
+    <language name="vbscript"   active=""            listings="VBscript"         html-highlight="vbscript"/>
     <!-- Others (esp. functional)  -->
-    <language name="clojure"    active=""            listings="Lisp"             prism="clojure"/>
-    <language name="lisp"       active=""            listings="Lisp"             prism="lisp"/>
-    <language name="clisp"      active=""            listings="Lisp"             prism="lisp"/>
-    <language name="elisp"      active=""            listings="Lisp"             prism="elisp"/>
-    <language name="scheme"     active=""            listings="Lisp"             prism="scheme"/>
-    <language name="racket"     active=""            listings="Lisp"             prism="racket"/>
-    <language name="sql"        active="sql"         listings="SQL"              prism="sql"/>
-    <language name="llvm"       active=""            listings="LLVM"             prism="llvm"/>
-    <language name="matlab"     active=""            listings="Matlab"           prism="matlab"/>
-    <language name="octave"     active="octave"      listings="Octave"           prism="matlab"/>
-    <language name="ml"         active=""            listings="ML"               prism=""/>
-    <language name="ocaml"      active=""            listings="[Objective]Caml"  prism="ocaml"/>
-    <language name="fsharp"     active=""            listings="ML"               prism="fsharp"/>
+    <language name="clojure"    active=""            listings="Lisp"             html-highlight="clojure"/>
+    <language name="lisp"       active=""            listings="Lisp"             html-highlight="commonlisp"/>
+    <language name="clisp"      active=""            listings="Lisp"             html-highlight="commonlisp"/>
+    <language name="elisp"      active=""            listings="Lisp"             html-highlight="commonlisp"/>
+    <language name="scheme"     active=""            listings="Lisp"             html-highlight="scheme"/>
+    <language name="racket"     active=""            listings="Lisp"             html-highlight="scheme"/>
+    <language name="sql"        active="sql"         listings="SQL"              html-highlight="sql"/>
+    <language name="llvm"       active=""            listings="LLVM"             html-highlight=""/>
+    <language name="julia"      active=""            listings=""                 html-highlight="julia"/>
+    <language name="matlab"     active=""            listings="Matlab"           html-highlight="octave"/>
+    <language name="octave"     active="octave"      listings="Octave"           html-highlight="octave"/>
+    <language name="ml"         active=""            listings="ML"               html-highlight="sml"/>
+    <language name="ocaml"      active=""            listings="[Objective]Caml"  html-highlight="ocaml"/>
+    <language name="fsharp"     active=""            listings="ML"               html-highlight="fsharp"/>
     <!-- Text Manipulation -->
-    <language name="css"        active=""            listings=""                 prism="css"/>
-    <language name="latex"      active=""            listings="[LaTeX]TeX"       prism="latex"/>
-    <language name="html"       active="html"        listings="HTML"             prism="html"/>
-    <language name="tex"        active=""            listings="[plain]TeX"       prism="tex"/>
-    <language name="xml"        active=""            listings="XML"              prism="xml"/>
-    <language name="xslt"       active=""            listings="XSLT"             prism="xml"/>
+    <language name="css"        active=""            listings=""                 html-highlight="css"/>
+    <language name="latex"      active=""            listings="[LaTeX]TeX"       html-highlight="stex"/>
+    <language name="html"       active="html"        listings="HTML"             html-highlight="html"/>
+    <language name="tex"        active=""            listings="[plain]TeX"       html-highlight="stex"/>
+    <language name="xml"        active=""            listings="XML"              html-highlight="xml"/>
+    <language name="xslt"       active=""            listings="XSLT"             html-highlight="xml"/>
 </xsl:variable>
 
 <xsl:variable name="programming-language-table"
@@ -7456,14 +7501,14 @@ Book (with parts), "section" at level 3
     </xsl:for-each>
 </xsl:template>
 
-<!-- A whole <program> node comes in,  -->
-<!-- text of prism name comes out -->
-<xsl:template match="program|pf" mode="prism-language">
+<!-- A whole <program> node comes in,           -->
+<!-- name for Runestone's highlighter comes out -->
+<xsl:template match="program|pf" mode="syntax-highlight-language">
     <xsl:variable name="language">
         <xsl:apply-templates select="." mode="get-programming-language"/>
     </xsl:variable>
     <xsl:for-each select="$programming-language-table">
-        <xsl:value-of select="key('programming-language-key', $language)/@prism" />
+        <xsl:value-of select="key('programming-language-key', $language)/@html-highlight" />
     </xsl:for-each>
 </xsl:template>
 
@@ -9664,6 +9709,14 @@ Book (with parts), "section" at level 3
 </xsl:template>
 <xsl:template match="xelatex">
     <xsl:text>XeLaTeX</xsl:text>
+</xsl:template>
+<!-- Plain text versions.  The HTML and LaTeX conversions -->
+<!-- override these with the traditional typography.      -->
+<xsl:template match="tex">
+    <xsl:text>TeX</xsl:text>
+</xsl:template>
+<xsl:template match="latex">
+    <xsl:text>LaTeX</xsl:text>
 </xsl:template>
 
 
@@ -12165,6 +12218,13 @@ http://andrewmccarthy.ie/2014/11/06/swung-dash-in-latex/
         <xsl:with-param name="occurrences" select="&quot;$document-root//list-of[contains(@elements, 'inlineexercise') or contains(@elements, 'divisionexercise') or contains(@elements, 'divisionalexercise') or contains(@elements, 'worksheetexercise') or contains(@elements, 'readingquestion')]&quot;" />
         <xsl:with-param name="date-string" select="'2026-09-22'" />
         <xsl:with-param name="message" select="'the &quot;elements&quot; attribute of a &quot;list-of&quot; now names a type of &quot;exercise&quot; the way a publication file does: &quot;exercise-inline&quot;, &quot;exercise-divisional&quot;, &quot;exercise-worksheet&quot;, or &quot;exercise-reading&quot;.  The one-word names are deprecated, and will continue to be honored'"/>
+    </xsl:call-template>
+    <!--  -->
+    <!-- 2026-12-23  "jsxgraph" is ignored, after 2018-04-06 deprecation -->
+    <xsl:call-template name="deprecation-message">
+        <xsl:with-param name="occurrences" select="&quot;$document-root//jsxgraph&quot;" />
+        <xsl:with-param name="date-string" select="'2026-12-23'" />
+        <xsl:with-param name="message" select="'the &quot;jsxgraph&quot; element is being ignored, after a deprecation period starting from 2018-04-06.  The graph will not appear in any output.  Please convert to an &quot;interactive&quot; element with a &quot;@platform&quot; attribute set to &quot;jsxgraph&quot;.  Move the code into a file named by the &quot;@source&quot; attribute of the &quot;interactive&quot;, and move the &quot;@xml:id&quot; onto a contained &quot;slate&quot; with a &quot;@surface&quot; attribute set to &quot;jsxboard&quot;'"/>
     </xsl:call-template>
     <!--  -->
     <!-- End of the chronological sequence: a new entry goes just above. -->

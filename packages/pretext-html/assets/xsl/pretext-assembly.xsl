@@ -331,6 +331,15 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- does not disturb the identifiers in use to coordinate the       -->
 <!-- extraction and substitution.                                    -->
 <!--                                                                 -->
+<!-- The first kind of object is part of this too.  Extracting a     -->
+<!-- "latex-image", "asymptote", "sageplot", "mermaid", or PreFigure -->
+<!-- diagram has no use for the static versions of the second kind,  -->
+<!-- and should not require that their files exist.  The same is     -->
+<!-- true when extracting a "datafile", a program trace, a preview   -->
+<!-- of an "interactive" or of a YouTube "video", or a GDScript      -->
+<!-- program.  So these extraction stylesheets also over-ride a      -->
+<!-- variable here.                                                  -->
+<!--                                                                 -->
 <!-- At most, one of the following is true, and only if running      -->
 <!-- an extraction stylesheet.  In general use (producing useful     -->
 <!-- final output formats), they are all false.  The "extraction"    -->
@@ -342,8 +351,18 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <xsl:variable name="b-extracting-biblio" select="false()"/>
 <xsl:variable name="b-extracting-stack" select="false()"/>
 <xsl:variable name="b-extracting-qrcode" select="false()"/>
+<xsl:variable name="b-extracting-latex-image" select="false()"/>
+<xsl:variable name="b-extracting-asymptote" select="false()"/>
+<xsl:variable name="b-extracting-sageplot" select="false()"/>
+<xsl:variable name="b-extracting-mermaid" select="false()"/>
+<xsl:variable name="b-extracting-prefigure" select="false()"/>
+<xsl:variable name="b-extracting-datafile" select="false()"/>
+<xsl:variable name="b-extracting-trace" select="false()"/>
+<xsl:variable name="b-extracting-interactive" select="false()"/>
+<xsl:variable name="b-extracting-youtube" select="false()"/>
+<xsl:variable name="b-extracting-gdscript" select="false()"/>
 
-<xsl:variable name="b-extracting" select="$b-extracting-pg or $b-extracting-mom or $b-extracting-fitb or $b-extracting-biblio or $b-extracting-stack or $b-extracting-qrcode"/>
+<xsl:variable name="b-extracting" select="$b-extracting-pg or $b-extracting-mom or $b-extracting-fitb or $b-extracting-biblio or $b-extracting-stack or $b-extracting-qrcode or $b-extracting-latex-image or $b-extracting-asymptote or $b-extracting-sageplot or $b-extracting-mermaid or $b-extracting-prefigure or $b-extracting-datafile or $b-extracting-trace or $b-extracting-interactive or $b-extracting-youtube or $b-extracting-gdscript"/>
 
 <!-- ############################## -->
 <!-- Source Assembly Infrastructure -->
@@ -2116,7 +2135,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                     <xsl:copy>
                         <xsl:apply-templates select="node()|@*" mode="representations"/>
                     </xsl:copy>
-                    <xsl:message>PTX:ERROR:   could not load WeBWorK representation file "<xsl:value-of select="$webwork-rep-uri"/>" for @pi:assembly-id "<xsl:value-of select="$the-id"/>"; re-generate the WeBWorK representations.  A "webwork-representations.xml" in that directory indicates old-format files that need replacing.</xsl:message>
+                    <xsl:message>PTX:ERROR:   could not load WeBWorK representation file "<xsl:value-of select="$webwork-rep-uri"/>" for @pi:assembly-id "<xsl:value-of select="$the-id"/>"; re-generate the WeBWorK representations.</xsl:message>
                 </xsl:when>
                 <xsl:otherwise>
                     <!-- The representation file may record a server failure   -->
@@ -2582,6 +2601,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                             <xsl:attribute name="pi:generated">
                                 <xsl:text>play-button/play-button.png</xsl:text>
                             </xsl:attribute>
+                            <xsl:apply-templates select="." mode="preview-description"/>
                         </image>
                     </xsl:when>
                     <!--  -->
@@ -2590,6 +2610,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                             <xsl:attribute name="source">
                                 <xsl:value-of select="@preview"/>
                             </xsl:attribute>
+                            <xsl:apply-templates select="." mode="preview-description"/>
                         </image>
                     </xsl:when>
                     <!-- semi-automatic images vary by format     -->
@@ -2605,6 +2626,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                                 <xsl:apply-templates select="." mode="assembly-id"/>
                                 <xsl:text>-preview.png</xsl:text>
                             </xsl:attribute>
+                            <xsl:apply-templates select="." mode="preview-description"/>
                         </image>
                     </xsl:when>
                     <!--  -->
@@ -2615,6 +2637,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                                 <xsl:apply-templates select="." mode="assembly-id"/>
                                 <xsl:text>.jpg</xsl:text>
                             </xsl:attribute>
+                            <xsl:apply-templates select="." mode="preview-description"/>
                         </image>
                     </xsl:when>
                     <!--  -->
@@ -2623,6 +2646,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                             <xsl:attribute name="pi:generated">
                                 <xsl:text>play-button/play-button.png</xsl:text>
                             </xsl:attribute>
+                            <xsl:apply-templates select="." mode="preview-description"/>
                         </image>
                     </xsl:when>
                     <!--  -->
@@ -2637,7 +2661,10 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <stack>
                     <!-- 2023-02-07: wrapping in a URL failed    -->
                     <!-- for a LaTeX build of the sample article -->
-                    <image>
+                    <!-- The QR code is decorative: the links below -->
+                    <!-- carry the same addresses as text, so a     -->
+                    <!-- screen reader skips the picture            -->
+                    <image decorative="yes">
                         <xsl:attribute name="pi:generated">
                             <xsl:text>qrcode/</xsl:text>
                             <xsl:apply-templates select="." mode="assembly-id"/>
@@ -2690,6 +2717,17 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             </xsl:copy>
         </xsl:otherwise>
     </xsl:choose>
+</xsl:template>
+
+<!-- The picture that stands in for an "audio", a "video" or an -->
+<!-- "interactive" records which kind it stands for, so that a  -->
+<!-- conversion can name the picture, and the short description -->
+<!-- of an "interactive" describes the picture as well.         -->
+<xsl:template match="audio|video|interactive" mode="preview-description">
+    <xsl:attribute name="pi:preview">
+        <xsl:value-of select="local-name()"/>
+    </xsl:attribute>
+    <xsl:copy-of select="shortdescription"/>
 </xsl:template>
 
 <!-- If a "static" is given, just copy it's children -->
@@ -3794,6 +3832,12 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </p>
 </xsl:template>
 
+<!-- 2026-12-23  "jsxgraph" killed, from 2018-04-06 deprecation -->
+
+<!-- The replacement is an "interactive" with a "jsxgraph" platform, -->
+<!-- and the deprecation warning says so.                            -->
+<xsl:template match="jsxgraph" mode="repair"/>
+
 <!-- ########## -->
 <!-- Enrichment -->
 <!-- ########## -->
@@ -4022,12 +4066,15 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:if test="@label">
             <xsl:attribute name="pi:authored-label"/>
         </xsl:if>
-        <!-- A supported @xml:lang is recorded in an internal attribute -->
-        <!-- for use by localizations.  The root element is the         -->
-        <!-- fail-safe node on a language query up the tree, so there   -->
-        <!-- an absent, or unsupported, @xml:lang becomes the default,  -->
-        <!-- en-US.  An unsupported @xml:lang below the root is left    -->
-        <!-- alone, as it might be relevant for future features.        -->
+        <!-- A supported @xml:lang is recorded in an internal attribute    -->
+        <!-- for use by localizations.  The root element is the fail-safe  -->
+        <!-- node on a query up the tree, for the language of the content  -->
+        <!-- and for the language of localizations.  So at the root an     -->
+        <!-- absent @xml:lang becomes the default, en-US, and an @xml:lang -->
+        <!-- with no localization keeps its value, while localizations use -->
+        <!-- en-US.  Below the root an @xml:lang with no localization also -->
+        <!-- stays as the author wrote it, since the attribute still says  -->
+        <!-- which language the content is written in.                     -->
         <xsl:choose>
             <xsl:when test="@xml:lang = $locales">
                 <xsl:attribute name="pi:locale-lang">
@@ -4035,9 +4082,11 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 </xsl:attribute>
             </xsl:when>
             <xsl:when test="not(parent::*)">
-                <xsl:attribute name="xml:lang">
-                    <xsl:text>en-US</xsl:text>
-                </xsl:attribute>
+                <xsl:if test="not(@xml:lang)">
+                    <xsl:attribute name="xml:lang">
+                        <xsl:text>en-US</xsl:text>
+                    </xsl:attribute>
+                </xsl:if>
                 <xsl:attribute name="pi:locale-lang">
                     <xsl:text>en-US</xsl:text>
                 </xsl:attribute>
@@ -4935,11 +4984,12 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- An exception is a division of *only* worksheets.     -->
 <!-- Although there could be titles and the like.         -->
 <!-- So we compare all-children to  metadata + worksheet. -->
-<!-- TODO: should there be a similar exception for handouts? -->
+<!-- An "author", "objectives", and "outcomes" are among  -->
+<!-- "the like", as they are for "is-leaf".               -->
 <xsl:template match="book|article|part|chapter|appendix|section|subsection|subsubsection" mode="is-structured-division">
     <xsl:variable name="has-traditional" select="boolean(&TRADITIONAL-DIVISION;)"/>
     <xsl:variable name="all-children" select="*"/>
-    <xsl:variable name="all-worksheet" select="title|subtitle|shorttitle|plaintitle|idx|frontmatter|introduction|worksheet|handout|conclusion"/>
+    <xsl:variable name="all-worksheet" select="title|subtitle|shorttitle|plaintitle|idx|author|frontmatter|objectives|introduction|worksheet|handout|conclusion|outcomes"/>
     <xsl:variable name="only-worksheets" select="count($all-children) = count($all-worksheet)"/>
 
     <xsl:value-of select="$has-traditional or $only-worksheets"/>
@@ -5335,8 +5385,12 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:variable name="data-filename">
                 <xsl:apply-templates select="."  mode="datafile-filename"/>
             </xsl:variable>
-            <xsl:variable name="text-file-elt" select="document($data-filename, $original)/pi:text-file"/>
-            <xsl:value-of select="$text-file-elt"/>
+            <!-- An extraction has no use for the text, and -->
+            <!-- the generated file may not exist yet       -->
+            <xsl:if test="not($b-extracting)">
+                <xsl:variable name="text-file-elt" select="document($data-filename, $original)/pi:text-file"/>
+                <xsl:value-of select="$text-file-elt"/>
+            </xsl:if>
         </xsl:when>
         <!-- via source "pre" element content -->
         <xsl:otherwise>

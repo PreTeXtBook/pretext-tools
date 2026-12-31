@@ -83,7 +83,6 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <xsl:variable name="b-has-webwork-var"  select="boolean($document-root//statement//ul[@pi:ww-form])" />
 <xsl:variable name="b-has-program"      select="boolean($document-root//program|$document-root//pf)" />
 <xsl:variable name="b-has-console"      select="boolean($document-root//console)" />
-<xsl:variable name="b-has-sidebyside"   select="boolean($document-root//sidebyside)" />
 <xsl:variable name="b-has-sage"         select="boolean($document-root//sage)" />
 <xsl:variable name="b-has-sfrac"        select="boolean($document-root//m[contains(text(),'sfrac')] or $document-root//mrow[contains(text(),'sfrac')])" />
 <!-- These are *significant*, *intentional* source elements requiring a monospace font   -->
@@ -387,11 +386,6 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:text>%% See:  https://tug.org/TUGboat/tb36-3/tb114ltnews22.pdf&#xa;</xsl:text>
     <xsl:text>%% and read "Fewer fragile commands" in distribution's  latexchanges.pdf&#xa;</xsl:text>
     <xsl:text>\IfFileExists{latexrelease.sty}{}{\usepackage{fixltx2e}}&#xa;</xsl:text>
-    <!-- could condition on "subfigure-reps" -->
-    <xsl:if test="$b-has-sidebyside">
-        <xsl:text>%% shorter subnumbers in some side-by-side require manipulations&#xa;</xsl:text>
-        <xsl:text>\usepackage{xstring}&#xa;</xsl:text>
-    </xsl:if>
     <xsl:if test="$document-root//fn|$document-root//part">
         <xsl:text>%% Footnote counters and part/chapter counters are manipulated&#xa;</xsl:text>
         <xsl:text>%% April 2018:  chngcntr  commands now integrated into the kernel,&#xa;</xsl:text>
@@ -1959,6 +1953,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:text>%%&#xa;</xsl:text>
         <xsl:text>%% tcolorbox, with styles, for (SUB)FIGURE-LIKE&#xa;</xsl:text>
         <xsl:text>%%&#xa;</xsl:text>
+        <xsl:text>%% "xstring" reduces a full number, 25.3(b), to a subnumber, (b)&#xa;</xsl:text>
+        <xsl:text>\usepackage{xstring}&#xa;</xsl:text>
     </xsl:if>
     <xsl:for-each select="$subnumber-reps">
         <xsl:apply-templates select="." mode="environment"/>
@@ -4869,6 +4865,14 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:apply-templates select="." mode="title-full"/>
         <xsl:text>}\par%&#xa;</xsl:text>
     </xsl:if>
+    <!-- Index entries are written where the task is born, so a     -->
+    <!-- solutions division adds no second locator.  A task of bare -->
+    <!-- content writes its index entries along with that content,  -->
+    <!-- so here only a structured task (a statement, or tasks)     -->
+    <!-- writes index entries.                                      -->
+    <xsl:if test="$b-original and (statement or task)">
+        <xsl:apply-templates select="idx"/>
+    </xsl:if>
     <!-- Identification in place, we can write the generic guts -->
     <xsl:apply-templates select="." mode="exercise-components">
         <xsl:with-param name="b-original" select="$b-original" />
@@ -5380,6 +5384,10 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:apply-templates select="." mode="title-full"/>
             <xsl:text>}\par%&#xa;</xsl:text>
         </xsl:if>
+        <!-- An open problem never reaches a solutions division, and   -->
+        <!-- each of its tasks is structured, so every task writes its -->
+        <!-- index entries here.                                       -->
+        <xsl:apply-templates select="idx"/>
         <!-- Note: context is *child* task due to context switch via "for-each" -->
         <xsl:apply-templates select="." mode="openproblem-components"/>
     </xsl:for-each>
@@ -7120,11 +7128,6 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:text>{\ptxmono{c3d.libretexts.org/CalcPlot3D/index.html}}&#xa;</xsl:text>
 </xsl:template>
 
-<!-- JSXGraph -->
-<xsl:template match="jsxgraph">
-    <xsl:text>\par\smallskip\centerline{A deprecated JSXGraph interactive demonstration goes here in interactive output.}\smallskip&#xa;</xsl:text>
-</xsl:template>
-
 <!-- A "sidebyside" as the first content of "paragraphs" follows -->
 <!-- the run-in title, and each token below is load-bearing, by  -->
 <!-- measurement: dropping "\leavevmode" un-indents the first    -->
@@ -7212,12 +7215,14 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:call-template name="end-saved-footnotes"/>
 </xsl:template>
 
-<!-- A "stack" within a "figure" holds subfigures: each is a  -->
-<!-- "figure" set in the subnumbered environment, one after   -->
-<!-- another at full width, and the enclosing figure supplies -->
-<!-- the caption for the whole.                               -->
+<!-- A "stack" within a "figure" holds subfigures, or bare      -->
+<!-- images, one after another, and the enclosing figure        -->
+<!-- supplies the caption for the whole.  A subfigure is a      -->
+<!-- "figure" set in the subnumbered environment at full width. -->
+<!-- An "image" is set as it is alone in a "figure", sized by   -->
+<!-- its own @width.                                            -->
 <xsl:template match="figure/stack">
-    <xsl:apply-templates select="figure"/>
+    <xsl:apply-templates select="figure|image"/>
 </xsl:template>
 
 <!-- Tables, (Named) Lists -->

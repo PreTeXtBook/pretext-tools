@@ -257,15 +257,11 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <xsl:variable name="b-has-webwork-reps" select="boolean($document-root//webwork-reps)"/>
 <xsl:variable name="b-has-myopenmath"   select="boolean($document-root//myopenmath)"/>
 <xsl:variable name="b-has-stack"        select="boolean($document-root//exercise/stack)"/>
-<xsl:variable name="b-has-program"      select="boolean($document-root//program)"/>
-<xsl:variable name="b-has-gdscript"     select="boolean($document-root//program[@language='gdscript'])"/>
 <xsl:variable name="b-has-sage"         select="boolean($document-root//sage)"/>
 <xsl:variable name="b-has-sfrac"        select="boolean($document-root//m[contains(text(),'sfrac')] or $document-root//mrow[contains(text(),'sfrac')])" />
 <xsl:variable name="b-has-geogebra"     select="boolean($document-root//interactive[@platform='geogebra'])"/>
 <xsl:variable name="b-has-doenetml"     select="boolean($document-root//interactive[@platform='doenetml'])"/>
 <xsl:variable name="b-has-mermaid"      select="boolean($document-root//image[mermaid]|/image[mermaid])"/>
-<!-- 2018-04-06:  jsxgraph deprecated -->
-<xsl:variable name="b-has-jsxgraph"     select="boolean($document-root//jsxgraph)"/>
 <!-- Plural "annotations" is a child of "diagram" -->
 <xsl:variable name="b-has-prefigure-annotations" select="boolean($document-root//pf:prefigure/pf:diagram/pf:annotations)"/>
 <xsl:variable name="b-dynamics-static-seed" select="false()"/>
@@ -555,6 +551,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <!-- Heading, div for this structural subdivision -->
             <section class="{local-name(.)}">
                 <xsl:apply-templates select="." mode="html-id-attribute"/>
+                <xsl:apply-templates select="." mode="language-attribute"/>
                 <xsl:apply-templates select="." mode="section-heading">
                     <xsl:with-param name="heading-level" select="$chunk-heading-level"/>
                 </xsl:apply-templates>
@@ -668,6 +665,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:value-of select="local-name(.)" />
         </xsl:attribute>
         <xsl:apply-templates select="." mode="html-id-attribute"/>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <xsl:apply-templates select="." mode="heading-generic">
             <xsl:with-param name="heading-level" select="$chunk-heading-level"/>
             <xsl:with-param name="heading-title">
@@ -732,6 +730,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             </xsl:if>
         </xsl:attribute>
         <xsl:apply-templates select="." mode="html-id-attribute"/>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <!-- page-margins-attribute will be empty unless in a printout division -->
         <xsl:apply-templates select="." mode="page-margins-attribute"/>
         <!-- page-header-footer-attributes; empty except in a printout division -->
@@ -1012,6 +1011,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- components with classes on the enclosing "heading"    -->
 <xsl:template match="*" mode="heading-content">
     <span class="type">
+        <xsl:apply-templates select="." mode="type-name-language-attribute"/>
         <xsl:apply-templates select="." mode="type-name" />
     </span>
     <xsl:call-template name="space-styled"/>
@@ -1034,6 +1034,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- NB: We sneak in links for standalone versions of printouts.  -->
 <xsl:template match="exercises|solutions|glossary|references|worksheet|handout|reading-questions" mode="heading-content">
     <span class="type">
+        <xsl:apply-templates select="." mode="type-name-language-attribute"/>
         <xsl:apply-templates select="." mode="type-name"/>
     </span>
     <xsl:call-template name="space-styled"/>
@@ -1333,6 +1334,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </div>
     <xsl:if test="shortlicense">
         <div class="para license">
+            <xsl:apply-templates select="shortlicense" mode="language-attribute"/>
             <xsl:apply-templates select="shortlicense" />
         </div>
     </xsl:if>
@@ -1362,6 +1364,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:if test="$b-original">
             <xsl:apply-templates select="." mode="html-id-attribute"/>
         </xsl:if>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <xsl:if test="title">
             <xsl:apply-templates select="." mode="heading-generic">
                 <xsl:with-param name="heading-level" select="$heading-level"/>
@@ -2140,6 +2143,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:with-param name="heading-level" select="$heading-level"/>
         <xsl:with-param name="heading-title">
             <span class="type">
+                <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                 <xsl:apply-templates select="." mode="type-name"/>
             </span>
             <!--  -->
@@ -2217,6 +2221,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             </xsl:when>
             <xsl:otherwise>
                 <span class="type">
+                    <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                     <xsl:apply-templates select="." mode="type-name"/>
                 </span>
                 <xsl:call-template name="space-styled"/>
@@ -2345,6 +2350,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:with-param name="heading-level" select="$heading-level"/>
         <xsl:with-param name="heading-title">
             <span class="type">
+                <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                 <xsl:apply-templates select="." mode="type-name" />
             </span>
             <xsl:call-template name="space-styled"/>
@@ -2394,6 +2400,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:with-param name="heading-level" select="$heading-level"/>
         <xsl:with-param name="heading-title">
             <span class="type">
+                <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                 <xsl:apply-templates select="." mode="type-name" />
                 <xsl:if test="title">
                     <xsl:call-template name="dividing-string-styled">
@@ -2422,6 +2429,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:with-param name="heading-level" select="$heading-level"/>
         <xsl:with-param name="heading-title">
             <span class="type">
+                <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                 <xsl:apply-templates select="." mode="type-name" />
             </span>
         </xsl:with-param>
@@ -2445,6 +2453,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <xsl:otherwise>
                     <!-- supply a period -->
                     <span class="type">
+                        <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                         <xsl:apply-templates select="." mode="type-name" />
                         <xsl:call-template name="period-styled"/>
                     </span>
@@ -2509,6 +2518,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <!-- essential for EPUB. Calling space-styled creates -->
     <!-- a line break in EPUB/Kindle.                     -->
     <span class="type">
+        <xsl:apply-templates select="." mode="type-name-language-attribute"/>
         <xsl:apply-templates select="." mode="type-name" />
     </span>
     <xsl:variable name="the-number">
@@ -2553,6 +2563,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 </xsl:when>
                 <xsl:otherwise>
                     <span class="type">
+                        <xsl:apply-templates select="." mode="type-name-language-attribute"/>
                         <xsl:apply-templates select="." mode="type-name" />
                     </span>
                     <xsl:variable name="the-number">
@@ -2801,6 +2812,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:if test="$b-original">
             <xsl:apply-templates select="." mode="html-id-attribute"/>
         </xsl:if>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <!-- put relevant class names on "details" to help with styling -->
         <xsl:attribute name="class">
             <xsl:apply-templates select="." mode="body-css-class"/>
@@ -3342,17 +3354,19 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:value-of select="false()" />
 </xsl:template>
 
-<!-- A "stack" within a "figure" holds subfigures, which the    -->
-<!-- enclosing figure captions as a whole.  Each is an ordinary -->
-<!-- figure, subnumbered "(a)", "(b)", ... by the numbering     -->
-<!-- routines, and never a knowl.  The wrapper is a hook for    -->
-<!-- styling the vertical arrangement.                          -->
+<!-- A "stack" within a "figure" holds subfigures, or bare      -->
+<!-- images, which the enclosing figure captions as a whole.    -->
+<!-- Each subfigure is an ordinary figure, subnumbered "(a)",   -->
+<!-- "(b)", ... by the numbering routines, and never a knowl.   -->
+<!-- An image has no number, and is sized by its own @width.    -->
+<!-- The wrapper is a hook for styling the vertical             -->
+<!-- arrangement.                                               -->
 <xsl:template match="figure/stack">
     <xsl:param name="b-original" select="true()" />
     <xsl:param name="heading-level"/>
 
     <div class="figure-stack">
-        <xsl:apply-templates select="figure">
+        <xsl:apply-templates select="figure|image">
             <xsl:with-param name="b-original" select="$b-original" />
             <xsl:with-param name="heading-level" select="$heading-level"/>
         </xsl:apply-templates>
@@ -5584,6 +5598,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:if test="$b-original and not($block-type = 'hidden')">
             <xsl:apply-templates select="." mode="html-id-attribute"/>
         </xsl:if>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <!-- Both are empty unless this block is a standalone printout, -->
         <!-- ie a PROJECT-LIKE with workspace outside of any printout.  -->
         <xsl:apply-templates select="." mode="page-margins-attribute"/>
@@ -6190,6 +6205,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:if test="$b-original">
             <xsl:apply-templates select="." mode="html-id-attribute"/>
         </xsl:if>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <xsl:if test="title">
             <xsl:apply-templates select="." mode="heading-generic">
                 <xsl:with-param name="heading-level" select="$heading-level"/>
@@ -6461,9 +6477,32 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </div>
 </xsl:template>
 
-<xsl:template match="mermaid[ancestor::image]" mode="image-inclusion">
+<!-- Only the "mermaid" child is drawn here: the text of a     -->
+<!-- "shortdescription" or a "description" of the image is     -->
+<!-- never shown as bare text beside the diagram.  The Mermaid -->
+<!-- script replaces the content of the "pre" with an SVG and  -->
+<!-- keeps the attributes of the "pre", so the text            -->
+<!-- alternative an "img" of the image would carry goes on the -->
+<!-- "pre", to name the whole drawing.  The script that        -->
+<!-- enlarges images names its button from this label.         -->
+<xsl:template match="image[mermaid]" mode="image-inclusion">
+    <xsl:variable name="rtf-img">
+        <img>
+            <xsl:apply-templates select="." mode="alternative-text"/>
+        </img>
+    </xsl:variable>
+    <xsl:variable name="img" select="exsl:node-set($rtf-img)/*"/>
     <pre class="mermaid">
-        <xsl:value-of select="." />
+        <xsl:if test="not(string($img/@alt) = '')">
+            <xsl:attribute name="role">
+                <xsl:text>img</xsl:text>
+            </xsl:attribute>
+            <xsl:attribute name="aria-label">
+                <xsl:value-of select="$img/@alt"/>
+            </xsl:attribute>
+        </xsl:if>
+        <xsl:copy-of select="$img/@aria-describedby"/>
+        <xsl:value-of select="mermaid" />
     </pre>
 </xsl:template>
 
@@ -6538,25 +6577,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <xsl:attribute name="class">
                     <xsl:text>contained</xsl:text>
                 </xsl:attribute>
-                <!-- alt attribute for accessibility -->
-                <xsl:choose>
-                    <xsl:when test="@decorative = 'yes'">
-                        <xsl:attribute name="alt"/>
-                    </xsl:when>
-                    <xsl:when test="not(string(shortdescription) = '')">
-                        <xsl:attribute name="alt">
-                            <xsl:apply-templates select="shortdescription" />
-                        </xsl:attribute>
-                    </xsl:when>
-                    <xsl:when test="description">
-                        <xsl:attribute name="alt">
-                            <xsl:text>described in detail following the image</xsl:text>
-                        </xsl:attribute>
-                        <xsl:attribute name="aria-describedby">
-                            <xsl:apply-templates select="." mode="describedby-id"/>
-                        </xsl:attribute>
-                    </xsl:when>
-                </xsl:choose>
+                <xsl:apply-templates select="." mode="alternative-text"/>
                 <xsl:if test="@rotate">
                     <xsl:attribute name="style">
                         <xsl:text>transform: rotate(</xsl:text>
@@ -6802,25 +6823,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
         <xsl:attribute name="class">
             <xsl:text>contained</xsl:text>
         </xsl:attribute>
-        <!-- alt attribute for accessibility -->
-        <xsl:choose>
-            <xsl:when test="@decorative = 'yes'">
-                <xsl:attribute name="alt"/>
-            </xsl:when>
-            <xsl:when test="shortdescription">
-                <xsl:attribute name="alt">
-                    <xsl:apply-templates select="shortdescription"/>
-                </xsl:attribute>
-            </xsl:when>
-            <xsl:when test="description">
-                <xsl:attribute name="alt">
-                    <xsl:text>described in detail following the image</xsl:text>
-                </xsl:attribute>
-                <xsl:attribute name="aria-describedby">
-                    <xsl:apply-templates select="." mode="describedby-id"/>
-                </xsl:attribute>
-            </xsl:when>
-        </xsl:choose>
+        <xsl:apply-templates select="." mode="alternative-text"/>
     </img>
 </xsl:template>
 
@@ -7021,6 +7024,43 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <!-- In a panel of a "sidebyside" a description fills the panel -->
 <xsl:template match="image|interactive" mode="description-style"/>
+
+<!-- The "alt" attribute of an "img" for an image, the text a  -->
+<!-- screen reader speaks in place of the picture.  An empty   -->
+<!-- value marks a decorative image, which is skipped.  An     -->
+<!-- image with neither description gets no attribute at all,  -->
+<!-- rather than an empty one that would hide information, and -->
+<!-- validation warns its author.                              -->
+<xsl:template match="image" mode="alternative-text">
+    <xsl:choose>
+        <xsl:when test="@decorative = 'yes'">
+            <xsl:attribute name="alt"/>
+        </xsl:when>
+        <xsl:when test="not(string(shortdescription) = '')">
+            <xsl:attribute name="alt">
+                <xsl:apply-templates select="shortdescription"/>
+            </xsl:attribute>
+        </xsl:when>
+        <xsl:when test="description">
+            <xsl:attribute name="alt">
+                <xsl:text>described in detail following the image</xsl:text>
+            </xsl:attribute>
+            <xsl:attribute name="aria-describedby">
+                <xsl:apply-templates select="." mode="describedby-id"/>
+            </xsl:attribute>
+        </xsl:when>
+        <!-- the picture standing in for a video, an audio recording -->
+        <!-- or an interactive, in a static version, with nothing to -->
+        <!-- describe it, is named for the kind of media             -->
+        <xsl:when test="@pi:preview">
+            <xsl:attribute name="alt">
+                <xsl:apply-templates select="." mode="type-name">
+                    <xsl:with-param name="string-id" select="@pi:preview"/>
+                </xsl:apply-templates>
+            </xsl:attribute>
+        </xsl:when>
+    </xsl:choose>
+</xsl:template>
 
 <!-- Utility template so "aria-describedby" values are consistent -->
 <xsl:template match="image|interactive[@platform|@desmos|@calcplot3d|@circuitjs|@iframe]" mode="describedby-id">
@@ -8277,6 +8317,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <!-- the "natural width" case                       -->
             <!-- 100% width allows paragraph cells to be widest -->
             <div class="tabular-box natural-width">
+                <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
                 <xsl:apply-templates select="." mode="tabular-inclusion">
                     <xsl:with-param name="b-original" select="$b-original" />
                     <xsl:with-param name="width" select="'100%'" />
@@ -8300,6 +8341,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                     <xsl:value-of select="$layout/right-margin"/>
                     <xsl:text>%;</xsl:text>
                 </xsl:attribute>
+                <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
                 <xsl:apply-templates select="." mode="tabular-inclusion">
                     <xsl:with-param name="b-original" select="$b-original"/>
                     <xsl:with-param name="width" select="concat($layout/width, '%')"/>
@@ -9346,6 +9388,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>code-display tex2jax_ignore</xsl:text>
             <xsl:call-template name="insert-clipboardable-class" />
         </xsl:attribute>
+        <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
         <xsl:choose>
             <xsl:when test="not(@showspaces) or (@showspaces = 'none')">
                 <xsl:value-of select="." />
@@ -9367,6 +9410,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>code-display tex2jax_ignore</xsl:text>
             <xsl:call-template name="insert-clipboardable-class" />
         </xsl:attribute>
+        <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
         <xsl:apply-templates select="cline" />
     </xsl:element>
 </xsl:template>
@@ -9389,9 +9433,15 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>code-block tex2jax_ignore</xsl:text>
             <xsl:call-template name="insert-clipboardable-class" />
         </xsl:attribute>
+        <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
         <xsl:apply-templates select="." mode="interior"/>
     </pre>
 </xsl:template>
+
+<!-- A block that may scroll sideways, a program or a table, can carry -->
+<!-- attributes that make the block reachable by keyboard.  HTML adds  -->
+<!-- none; the EPUB conversion supplies them.                          -->
+<xsl:template match="*" mode="scrolling-block-attributes"/>
 
 <!-- ################## -->
 <!-- Special Characters -->
@@ -9451,11 +9501,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 <!-- https://www.w3.org/TR/html5/text-level-semantics.html#the-i-element -->
 <xsl:template match="foreign">
     <i class="foreign">
-        <xsl:if test="@xml:lang">
-            <xsl:attribute name="lang">
-                <xsl:value-of select="@xml:lang" />
-            </xsl:attribute>
-        </xsl:if>
+        <xsl:apply-templates select="." mode="language-attribute"/>
         <xsl:apply-templates/>
     </i>
 </xsl:template>
@@ -9863,7 +9909,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <!-- Program Listings -->
 <!-- Research:  http://softwaremaniacs.org/blog/2011/05/22/highlighters-comparison/  -->
-<!-- See common file for more on language handlers, and "language-prism" template    -->
+<!-- See common file for more on language handlers, and the  -->
+<!-- "syntax-highlight-language" template                    -->
 <!-- TODO: maybe ship sanitized "input" to each modal template? -->
 <xsl:template match="program[not(ancestor::sidebyside)]|console[not(ancestor::sidebyside)]">
     <!-- Possibly annotate with the source                     -->
@@ -9931,37 +9978,39 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </xsl:choose>
 </xsl:template>
 
-<!-- An inline program fragment with potential -->
-<!-- syntax highlighting from Prism            -->
-<!-- Whitespace is left as authored            -->
-<xsl:template match="pf">
-    <xsl:variable name="prism-language">
-        <xsl:apply-templates select="." mode="prism-language"/>
+<!-- Runestone's code highlighter colors code that carries   -->
+<!-- this attribute.  A language it does not know is "text": -->
+<!-- uncolored, but with line numbers, highlighted lines and -->
+<!-- a background matching the colored code                  -->
+<xsl:template match="program|pf" mode="syntax-highlight-attribute">
+    <xsl:variable name="highlight-language">
+        <xsl:apply-templates select="." mode="syntax-highlight-language"/>
     </xsl:variable>
-    <code>
-        <xsl:attribute name="class">
-            <xsl:text>code-inline tex2jax_ignore</xsl:text>
-            <xsl:choose>
-                <xsl:when test="not($prism-language = '')">
-                    <xsl:text> language-</xsl:text>
-                    <xsl:value-of select="$prism-language" />
-                </xsl:when>
-                <!-- else, explicitly use what code gives -->
-                <xsl:otherwise>
-                    <xsl:text> language-none</xsl:text>
-                </xsl:otherwise>
-            </xsl:choose>
-        </xsl:attribute>
+    <xsl:attribute name="data-syntax-highlight-language">
+        <xsl:choose>
+            <xsl:when test="not($highlight-language = '')">
+                <xsl:value-of select="$highlight-language"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:text>text</xsl:text>
+            </xsl:otherwise>
+        </xsl:choose>
+    </xsl:attribute>
+</xsl:template>
+
+<!-- An inline program fragment with potential  -->
+<!-- syntax highlighting from Runestone         -->
+<!-- Whitespace is left as authored             -->
+<xsl:template match="pf">
+    <code class="code-inline tex2jax_ignore">
+        <xsl:apply-templates select="." mode="syntax-highlight-attribute"/>
         <xsl:value-of select="." />
     </code>
 </xsl:template>
 
 <!-- A non-interactive version with potential -->
-<!-- syntax highlighting from Prism           -->
+<!-- syntax highlighting from Runestone       -->
 <xsl:template match="program" mode="code-inclusion">
-    <xsl:variable name="prism-language">
-        <xsl:apply-templates select="." mode="prism-language"/>
-    </xsl:variable>
     <!-- a "program" element may be empty in a coding       -->
     <!-- exercise, and just used to indicate an interactive -->
     <!-- area supporting some language                      -->
@@ -9972,14 +10021,16 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:attribute name="class">
                 <xsl:text>program</xsl:text>
                 <xsl:call-template name="insert-clipboardable-class" />
-                <!-- conditionally request line numbers -->
-                <xsl:if test="@line-numbers = 'yes'">
-                    <xsl:text> line-numbers</xsl:text>
-                </xsl:if>
             </xsl:attribute>
+            <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
             <!-- Setup line highlighting and numbering -->
+            <xsl:if test="@line-numbers = 'yes'">
+                <xsl:attribute name="data-line-numbers">
+                    <xsl:text>yes</xsl:text>
+                </xsl:attribute>
+            </xsl:if>
             <xsl:if test="@highlight-lines != ''">
-                <xsl:attribute name="data-line">
+                <xsl:attribute name="data-highlight-lines">
                     <!-- force comma-, or space-separated, list to commas -->
                     <xsl:value-of select="translate(normalize-space(translate(@highlight-lines, ',', ' ')), ' ', ',')"/>
                 </xsl:attribute>
@@ -9993,20 +10044,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                         <xsl:value-of select="@filename"/>
                     </xsl:attribute>
                 </xsl:if>
-                <!-- Prism only needs a single class name, per language  -->
-                <!-- placed on "code" but will migrate to the "pre" also -->
-                <xsl:attribute name="class">
-                    <xsl:choose>
-                        <xsl:when test="not($prism-language = '')">
-                            <xsl:text>language-</xsl:text>
-                            <xsl:value-of select="$prism-language" />
-                        </xsl:when>
-                        <!-- else, explicitly use what code gives -->
-                        <xsl:otherwise>
-                            <xsl:text>language-none</xsl:text>
-                        </xsl:otherwise>
-                    </xsl:choose>
-                </xsl:attribute>
+                <xsl:apply-templates select="." mode="syntax-highlight-attribute"/>
                 <!-- build up full program text so we can apply sanitize-text to entire blob -->
                 <!-- and thus allow relative indentation for preamble/code/postamble         -->
                 <xsl:variable name="program-text">
@@ -10089,6 +10127,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>console</xsl:text>
             <xsl:call-template name="insert-clipboardable-class" />
         </xsl:attribute>
+        <xsl:apply-templates select="." mode="scrolling-block-attributes"/>
         <xsl:apply-templates select="input|output"/>
     </pre>
 </xsl:template>
@@ -10542,8 +10581,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 
 <!-- JSXGraph header libraries -->
 <xsl:template match="interactive[@platform = 'jsxgraph']" mode="header-libraries">
-    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/1.8.0/jsxgraph.css" />
-    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/1.8.0/jsxgraphcore.js"></script>
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/1.14.4/jsxgraph.css" />
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/1.14.4/jsxgraphcore.js"></script>
 </xsl:template>
 
 <!-- D3.js header libraries -->
@@ -11368,56 +11407,6 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </script>
 </xsl:template>
 
-<!-- JSXGraph -->
-<!-- DEPRECATED (2018-04-06)                             -->
-<!-- Restrict edits to cosmetic, no functional change    -->
-<!-- Remove when continued maintenance becomes untenable -->
-<xsl:template match="jsxgraph">
-    <!-- interpret @width percentage and @aspect ratio -->
-    <xsl:variable name="width-percent">
-        <xsl:apply-templates select="." mode="get-width-percentage" />
-    </xsl:variable>
-    <xsl:variable name="width-fraction">
-        <xsl:value-of select="substring-before($width-percent,'%') div 100" />
-    </xsl:variable>
-    <xsl:variable name="aspect-ratio">
-        <xsl:apply-templates select="." mode="get-aspect-ratio">
-            <xsl:with-param name="default-aspect" select="'1:1'" />
-        </xsl:apply-templates>
-    </xsl:variable>
-    <!-- these are now standardized templates -->
-    <xsl:variable name="local-design-width">
-        <xsl:apply-templates select="." mode="get-design-width" />
-    </xsl:variable>
-    <xsl:variable name="width"  select="$local-design-width * $width-fraction" />
-    <xsl:variable name="height" select="$local-design-width * $width-fraction div $aspect-ratio" />
-    <!-- the div to hold the JSX output -->
-    <xsl:element name="div">
-        <xsl:attribute name="id">
-            <xsl:apply-templates select="." mode="unique-id" />
-        </xsl:attribute>
-        <xsl:attribute name="class">
-            <xsl:text>jxgbox</xsl:text>
-        </xsl:attribute>
-        <xsl:attribute name="style">
-            <xsl:text>width:</xsl:text>
-            <xsl:value-of select="$width" />
-            <xsl:text>px; height:</xsl:text>
-            <xsl:value-of select="$height" />
-            <xsl:text>px;</xsl:text>
-        </xsl:attribute>
-    </xsl:element>
-    <!-- the script to hold the code                       -->
-    <!-- JSXGraph code must reference the id on the div,   -->
-    <!-- so ideally an xml:id specifies this in the source -->
-    <xsl:element name="script">
-        <xsl:call-template name="sanitize-text">
-            <xsl:with-param name="text" select="input" />
-        </xsl:call-template>
-    </xsl:element>
-    <xsl:copy-of select="controls" />
-</xsl:template>
-
 <!-- ########################## -->
 <!-- WeBWorK Embedded Exercises -->
 <!-- ########################## -->
@@ -11796,10 +11785,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:call-template name="favicon"/>
     <xsl:call-template name="webwork-js"/>
     <xsl:call-template name="stack-js"/>
-    <xsl:call-template name="syntax-highlight"/>
     <xsl:call-template name="hypothesis-annotation" />
     <xsl:call-template name="geogebra" />
-    <xsl:call-template name="jsxgraph" />
     <xsl:call-template name="mermaid-header" />
 </xsl:variable>
 
@@ -13273,6 +13260,8 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <option value="16">16 pt</option>
             <option value="18">18 pt</option>
             <option value="20">20 pt</option>
+            <option value="22">22 pt</option>
+            <option value="24">24 pt</option>
         </select>
     </div>
     <div class="print-option-row">
@@ -14778,27 +14767,6 @@ TODO:
 </xsl:template>
 
 
-<!-- Program Listings highlighted by Prism -->
-<xsl:template name="syntax-highlight">
-    <xsl:if test="$b-has-program and not($b-debug-react)">
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/components/prism-core.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/plugins/autoloader/prism-autoloader.min.js"></script>
-        <xsl:if test="$b-has-gdscript">
-            <script src="{$html.js.dir}/prism/gdscript-prism.js"></script>
-        </xsl:if>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/plugins/line-numbers/prism-line-numbers.min.js" integrity="sha512-dubtf8xMHSQlExGRQ5R7toxHLgSDZ0K7AunqPWHXmJQ8XyVIG19S1T95gBxlAeGOK02P4Da2RTnQz0Za0H0ebQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/plugins/line-highlight/prism-line-highlight.min.js" integrity="sha512-93uCmm0q+qO5Lb1huDqr7tywS8A2TFA+1/WHvyiWaK6/pvsFl6USnILagntBx8JnVbQH5s3n0vQZY6xNthNfKA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-        <xsl:if test="$b-html-theme-legacy or $b-reveal-build" >
-            <!-- Legacy themes rely on external css for prism, but newer ones have it built in -->
-            <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/themes/prism.css" rel="stylesheet"/>
-            <!-- We could conditionally load the following based on line number -->
-            <!-- requests, but have chosen not to enact that efficiency         -->
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/plugins/line-numbers/prism-line-numbers.min.css" integrity="sha512-cbQXwDFK7lj2Fqfkuxbo5iD1dSbLlJGXGpfTDqbggqjHJeyzx88I3rfwjS38WJag/ihH7lzuGlGHpDBymLirZQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/plugins/line-highlight/prism-line-highlight.min.css" integrity="sha512-nXlJLUeqPMp1Q3+Bd8Qds8tXeRVQscMscwysJm821C++9w6WtsFbJjPenZ8cQVMXyqSAismveQJc0C1splFDCA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-        </xsl:if>
-    </xsl:if>
-</xsl:template>
-
 <!-- JS setup for a Google Custom Search Engine box -->
 <!-- Empty if not enabled via presence of cx number -->
 <xsl:template name="google-search-box-js">
@@ -15115,14 +15083,6 @@ TODO:
     </xsl:if>
 </xsl:template>
 
-<!-- JSXGraph -->
-<xsl:template name="jsxgraph">
-    <xsl:if test="$b-has-jsxgraph">
-        <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/0.99.6/jsxgraph.css" />
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jsxgraph/0.99.6/jsxgraphcore.js"></script>
-    </xsl:if>
-</xsl:template>
-
 <!-- Mermaid header libraries -->
 <xsl:template name="mermaid-header">
     <xsl:if test="$b-has-mermaid">
@@ -15249,16 +15209,80 @@ TODO:
 <!-- Language Direction -->
 <!-- ################## -->
 
-<!-- Note: perhaps this should begin in a localization file, -->
-<!-- and come through as a key; but perhaps this template    -->
-<!-- can stay as is.                                         -->
+<!-- A page declares the language of its content, and the direction -->
+<!-- of that language, for WCAG 2.2 Success Criterion 3.1.1         -->
+<!-- (Language of Page, https://www.w3.org/TR/WCAG22/).  The        -->
+<!-- language is the language the context element, whose content    -->
+<!-- fills the page, is written in, as "declared-language" finds    -->
+<!-- the language, even a language with no localization.  Only a    -->
+<!-- localization records a direction, so the direction is that of  -->
+<!-- the localization in effect, as "ambient-language" finds it.    -->
 <xsl:template name="language-attributes">
-    <xsl:attribute name="lang">
-        <xsl:value-of select="$document-language"/>
-    </xsl:attribute>
+    <xsl:variable name="localization-language">
+        <xsl:apply-templates select="." mode="ambient-language"/>
+    </xsl:variable>
+    <xsl:call-template name="language-declaration">
+        <xsl:with-param name="language">
+            <xsl:apply-templates select="." mode="declared-language"/>
+        </xsl:with-param>
+    </xsl:call-template>
     <xsl:attribute name="dir">
-        <xsl:value-of select="$document-language-direction"/>
+        <xsl:value-of select="$localizations/locale[@language = $localization-language]/@direction"/>
     </xsl:attribute>
+</xsl:template>
+
+<!-- The attribute declaring the language of an element of a page. -->
+<!-- The EPUB conversion writes "xml:lang" as well.                -->
+<xsl:template name="language-declaration">
+    <xsl:param name="language"/>
+    <xsl:attribute name="lang">
+        <xsl:value-of select="$language"/>
+    </xsl:attribute>
+</xsl:template>
+
+<!-- A passage whose language differs from the language around the -->
+<!-- passage declares its language, for WCAG 2.2 Success Criterion -->
+<!-- 3.1.2 (Language of Parts, https://www.w3.org/TR/WCAG22/).     -->
+<!-- Only an element with @xml:lang changes the language, and the  -->
+<!-- language around the element is the language of its parent.    -->
+<xsl:template match="*" mode="language-attribute">
+    <xsl:if test="@xml:lang">
+        <xsl:variable name="parent-language">
+            <xsl:apply-templates select="parent::*" mode="declared-language"/>
+        </xsl:variable>
+        <xsl:if test="not(@xml:lang = $parent-language)">
+            <xsl:call-template name="language-declaration">
+                <xsl:with-param name="language" select="@xml:lang"/>
+            </xsl:call-template>
+        </xsl:if>
+    </xsl:if>
+</xsl:template>
+
+<!-- A name PreTeXt generates, such as "Theorem" in a heading, is in -->
+<!-- the language of the localization in effect.  Where the content  -->
+<!-- is in a language with no localization, the language of the      -->
+<!-- content and the language of the localization differ, and the    -->
+<!-- name declares the language of the localization (WCAG 2.2        -->
+<!-- Success Criterion 3.1.2).  A "rename" with no @xml:lang is the  -->
+<!-- author's own word, used in every language, so the name then     -->
+<!-- takes the language around the name.  The tests on "rename"      -->
+<!-- follow the order of the "type-name" template.                   -->
+<xsl:template match="*" mode="type-name-language-attribute">
+    <xsl:variable name="localization-language">
+        <xsl:apply-templates select="." mode="ambient-language"/>
+    </xsl:variable>
+    <xsl:variable name="declared-language">
+        <xsl:apply-templates select="." mode="declared-language"/>
+    </xsl:variable>
+    <xsl:variable name="string-id">
+        <xsl:apply-templates select="." mode="string-id"/>
+    </xsl:variable>
+    <xsl:variable name="b-author-word" select="not($docinfo/rename[@element = $string-id and @xml:lang = $localization-language]) and $docinfo/rename[@element = $string-id and not(@xml:lang)]"/>
+    <xsl:if test="not($localization-language = $declared-language) and not($b-author-word)">
+        <xsl:call-template name="language-declaration">
+            <xsl:with-param name="language" select="$localization-language"/>
+        </xsl:call-template>
+    </xsl:if>
 </xsl:template>
 
 

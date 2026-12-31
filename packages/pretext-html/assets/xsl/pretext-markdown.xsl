@@ -132,6 +132,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:apply-templates select="." mode="fragment-anchor"/>
     <xsl:apply-templates select="." mode="title-full"/>
     <xsl:text>&#xa;&#xa;</xsl:text>
+    <xsl:apply-templates select="." mode="subtitle-line"/>
 </xsl:template>
 
 <xsl:template match="*" mode="heading-lines">
@@ -215,14 +216,29 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     </xsl:for-each>
 </xsl:variable>
 
+<!-- The names of the elements some "list-of" lists, delimited for -->
+<!-- exact-match testing.  A name such as "exercise-inline" is a   -->
+<!-- pseudo-element, a type of "exercise".                         -->
+<xsl:variable name="listed-element-names">
+    <xsl:text>|</xsl:text>
+    <xsl:for-each select="$document-root//list-of">
+        <xsl:value-of select="translate(normalize-space(translate(@elements, ',', ' ')), ' ', '|')"/>
+        <xsl:text>|</xsl:text>
+    </xsl:for-each>
+</xsl:variable>
+
 <!-- An invisible landing spot, as raw inline HTML (legal          -->
 <!-- CommonMark), riding inside a heading line so it never forms   -->
 <!-- an HTML block.  Emitted only where a link may land: elements  -->
-<!-- some "xref" targets, and elements containing an "idx" (the    -->
-<!-- index's locators climb to them) — so a document with no       -->
-<!-- cross-references produces markdown with no anchors at all.    -->
+<!-- some "xref" targets, elements containing an "idx" (the        -->
+<!-- index's locators climb to them), and elements a "list-of" may -->
+<!-- list — so a document with none of these produces markdown     -->
+<!-- with no anchors at all.                                       -->
 <xsl:template match="*" mode="fragment-anchor">
-    <xsl:if test="(@xml:id and contains($xref-target-list, concat('|', @xml:id, '|'))) or .//idx">
+    <xsl:if test="(@xml:id and contains($xref-target-list, concat('|', @xml:id, '|')))
+                  or .//idx
+                  or contains($listed-element-names, concat('|', local-name(.), '|'))
+                  or (self::exercise and contains($listed-element-names, '|exercise-'))">
         <xsl:text>&lt;a id="</xsl:text>
         <xsl:apply-templates select="." mode="unique-id"/>
         <xsl:text>"&gt;&lt;/a&gt;</xsl:text>
@@ -663,11 +679,40 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
             <xsl:text>" width="</xsl:text>
             <xsl:value-of select="$width"/>
             <xsl:text>"&gt;&lt;/p&gt;&#xa;</xsl:text>
+            <!-- With a short description as the alternative text, a    -->
+            <!-- longer one is revealed on request, as in HTML output.  -->
+            <!-- The blank lines have the content processed as Markdown -->
+            <xsl:if test="shortdescription and description">
+                <xsl:text>&#xa;&lt;details&gt;&lt;summary&gt;</xsl:text>
+                <xsl:apply-templates select="." mode="type-name">
+                    <xsl:with-param name="string-id" select="'description'"/>
+                </xsl:apply-templates>
+                <xsl:text>&lt;/summary&gt;&#xa;&#xa;</xsl:text>
+                <xsl:apply-templates select="description"/>
+                <xsl:text>&#xa;&lt;/details&gt;&#xa;</xsl:text>
+            </xsl:if>
         </xsl:when>
         <xsl:otherwise>
             <xsl:apply-imports/>
         </xsl:otherwise>
     </xsl:choose>
+</xsl:template>
+
+<!-- Some keys are characters with a meaning in Markdown -->
+<xsl:template match="kbd[@name]">
+    <xsl:variable name="key">
+        <xsl:apply-imports/>
+    </xsl:variable>
+    <xsl:call-template name="escape-markdown">
+        <xsl:with-param name="text" select="string($key)"/>
+    </xsl:call-template>
+</xsl:template>
+
+<!-- An underscore can open emphasis, or be a rule -->
+<!-- on a line alone, so each one is escaped       -->
+<xsl:template name="fillin-blank">
+    <xsl:param name="characters"/>
+    <xsl:value-of select="str:padding(2 * $characters, '\_')"/>
 </xsl:template>
 
 <!-- ##### -->
@@ -719,6 +764,13 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:text>**</xsl:text>
     <xsl:copy-of select="$heading"/>
     <xsl:text>**&#xa;&#xa;</xsl:text>
+</xsl:template>
+
+<xsl:template name="run-in-heading">
+    <xsl:param name="heading"/>
+    <xsl:text>**</xsl:text>
+    <xsl:copy-of select="$heading"/>
+    <xsl:text>** </xsl:text>
 </xsl:template>
 
 <!-- ############ -->
@@ -839,7 +891,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
 </xsl:template>
 
 <!-- each locator links to its enclosure's address -->
-<xsl:template match="index-list" mode="index-locator">
+<xsl:template match="index-list|notation" mode="index-locator">
     <xsl:param name="enclosure"/>
     <xsl:param name="the-number"/>
     <xsl:text>[</xsl:text>
@@ -850,6 +902,33 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
     <xsl:call-template name="markdown-url">
         <xsl:with-param name="origin" select="."/>
         <xsl:with-param name="target" select="$enclosure"/>
+    </xsl:call-template>
+    <xsl:text>)</xsl:text>
+</xsl:template>
+
+<!-- ####### -->
+<!-- List-Of -->
+<!-- ####### -->
+
+<!-- The heading of a division within a "list-of" is emboldened, but -->
+<!-- is not a heading of the document, and carries no anchor, since  -->
+<!-- the division itself is elsewhere                                -->
+<xsl:template match="*" mode="list-of-heading">
+    <xsl:text>&#xa;**</xsl:text>
+    <xsl:apply-templates select="." mode="heading-text"/>
+    <xsl:text>**&#xa;&#xa;</xsl:text>
+</xsl:template>
+
+<!-- Each item links to its address.  The "list-of" is not known   -->
+<!-- here, so the empty node-set as the origin means the address   -->
+<!-- always includes a filename when chunked, even within one file -->
+<xsl:template match="*" mode="list-of-locator">
+    <xsl:text>[</xsl:text>
+    <xsl:apply-imports/>
+    <xsl:text>](</xsl:text>
+    <xsl:call-template name="markdown-url">
+        <xsl:with-param name="origin" select="/.."/>
+        <xsl:with-param name="target" select="."/>
     </xsl:call-template>
     <xsl:text>)</xsl:text>
 </xsl:template>
