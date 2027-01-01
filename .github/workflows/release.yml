@@ -301,12 +301,12 @@ jobs:
       - name: Publish to VS Marketplace
         run: |
           cd dist/vscode-extension
-          npx vsce publish --no-dependencies -p "${{ secrets.VS_MARKETPLACE_TOKEN }}"
+          npx vsce publish --no-dependencies --skip-duplicate -p "${{ secrets.VS_MARKETPLACE_TOKEN }}"
 
       - name: Publish to Open VSX
         run: |
           cd dist/vscode-extension
-          npx ovsx publish --no-dependencies -p "${{ secrets.OPEN_VSX_TOKEN }}"
+          npx ovsx publish --no-dependencies --skip-duplicate -p "${{ secrets.OPEN_VSX_TOKEN }}"
 
       - name: Update changelog and commit release metadata
         run: |
